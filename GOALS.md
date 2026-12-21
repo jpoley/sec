@@ -11,6 +11,30 @@ per requirement, each backed by concrete evidence (`file:line`, config, scan out
 test result), with an honest NEEDS-EVIDENCE state and a concrete remediation for
 every gap.
 
+## Priority #1b — Zero Trust for AI Agents (shipped)
+
+Agentic systems fall outside ASVS's web-app frame, so the second flagship attests
+an AI-agent deployment against Anthropic's *Zero Trust for AI Agents* framework —
+the same provable pattern (authoritative data → deterministic scope → evidenced
+verdict → remediation), pointed at agent-specific risk.
+
+**Done**
+- [x] `zero-trust-agents` skill + `zta` command against a bundled **verbatim copy
+      of the source paper** as the provenance root. 77 controls (45 Part III
+      tiered + 32 Part IV/V practice), 14 threats, 5 auto-FAIL disqualifiers.
+- [x] `verify-dataset` proves every control/threat/anti-pattern traces to verbatim
+      paper text, every `paper_anchor` resolves to a real heading, and the
+      disqualifier reverse-index is consistent (96 items, 0 failures).
+- [x] Tri-state system profile (assert / negate `!flag` / unknown) drives honest
+      N/A vs NEEDS-EVIDENCE; PASS-based conformance (N/A can't inflate the score).
+- [x] Deterministic repo probes (facts, never verdicts) + the paper's
+      "impossible-vs-tedious" disqualifiers as auto-FAIL, with manual-confirmation
+      advisories for the two disqualifiers no probe can detect.
+- [x] Mermaid diagrams-as-code (verdict pie/xychart + trust-boundary flowchart)
+      and opt-in GitHub issue emission (`gh` command shown, never auto-run).
+- [x] Hardened by 3 rounds of independent harsh review (logged to
+      `.logs/zero-trust-agents-skill-build.jsonl`).
+
 ## Priority #1 — OWASP ASVS (shipped, iterating)
 
 The Application Security Verification Standard is the flagship because it is the

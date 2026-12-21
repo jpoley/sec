@@ -1,0 +1,111 @@
+{
+  "standard": "OWASP ASVS",
+  "version": "5.0.0",
+  "target_level": "L1",
+  "chapters": [
+    "V12"
+  ],
+  "target": "example-v12 demo server (localhost only)",
+  "assessor": "asvs-verify maintainers",
+  "created_at": "2026-12-21T21:23:08Z",
+  "target_commit": "0413733fc8701fc36d6b422ec30426a938d5013b",
+  "target_dirty": false,
+  "engine_version": "0.2.0",
+  "dataset_sha256": "bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35",
+  "requirements": [
+    {
+      "id": "V12.1.1",
+      "chapter": "V12",
+      "chapter_name": "Secure Communication",
+      "section": "General TLS Security Guidance",
+      "min_level": "L1",
+      "requirement": "Verify that only the latest recommended versions of the TLS protocol are enabled, such as TLS 1.2 and TLS 1.3. The latest version of the TLS protocol must be the preferred option.",
+      "mechanism": "tool",
+      "suggested_tools": [
+        "testssl.sh"
+      ],
+      "consent_required": true,
+      "verdict": "PASS",
+      "evidence": [
+        {
+          "kind": "command",
+          "ref": "testssl.sh --protocols --server-preference localhost:28443",
+          "excerpt": " SSLv2      not offered (OK)\n SSLv3      not offered (OK)\n TLS 1      not offered\n TLS 1.1    not offered\n TLS 1.2    offered (OK)\n TLS 1.3    offered (OK): final",
+          "sha256": "267942cc34c3fa537bf5432d5c555da02ba1ede968669d2ea15f3b0ded8eea2b",
+          "collected_at": "2026-12-21T21:22:40Z",
+          "tool": "testssl.sh",
+          "tool_version": "3.2.5",
+          "artifact": "raw/testssl.txt"
+        },
+        {
+          "kind": "command",
+          "ref": "openssl s_client -connect localhost:28443",
+          "excerpt": "New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384",
+          "sha256": "7ba6064eaf889a8d2de6603dacd6eeea3cb65edfe7f84c2f65e48ce0da439cc4",
+          "collected_at": "2026-12-21T21:22:40Z",
+          "tool": "openssl",
+          "tool_version": "4.1.0",
+          "artifact": "raw/handshake.txt"
+        }
+      ],
+      "remediation": "",
+      "notes": "TLS 1.1 and older are not offered, and TLS 1.3 is chosen when both sides support it."
+    },
+    {
+      "id": "V12.2.1",
+      "chapter": "V12",
+      "chapter_name": "Secure Communication",
+      "section": "HTTPS Communication with External Facing Services",
+      "min_level": "L1",
+      "requirement": "Verify that TLS is used for all connectivity between a client and external facing, HTTP-based services, and does not fall back to insecure or unencrypted communications.",
+      "mechanism": "hybrid",
+      "suggested_tools": [
+        "testssl.sh"
+      ],
+      "consent_required": true,
+      "verdict": "PASS",
+      "evidence": [
+        {
+          "kind": "command",
+          "ref": "curl -sSi http://localhost:28080/",
+          "excerpt": "HTTP/1.0 301 Moved Permanently",
+          "sha256": "8f86857265e52715e6652ec90757962914ec8da32826004b752397d5d1afcd22",
+          "collected_at": "2026-12-21T21:22:40Z",
+          "tool": "curl",
+          "tool_version": "8.7.1",
+          "artifact": "raw/http.txt"
+        }
+      ],
+      "remediation": "",
+      "notes": "The only plain HTTP listener redirects to HTTPS and serves no content."
+    },
+    {
+      "id": "V12.2.2",
+      "chapter": "V12",
+      "chapter_name": "Secure Communication",
+      "section": "HTTPS Communication with External Facing Services",
+      "min_level": "L1",
+      "requirement": "Verify that external facing services use publicly trusted TLS certificates.",
+      "mechanism": "hybrid",
+      "suggested_tools": [
+        "testssl.sh"
+      ],
+      "consent_required": true,
+      "verdict": "FAIL",
+      "evidence": [
+        {
+          "kind": "command",
+          "ref": "openssl s_client -connect localhost:28443",
+          "excerpt": "Verify return code: 18 (self-signed certificate)",
+          "sha256": "7ba6064eaf889a8d2de6603dacd6eeea3cb65edfe7f84c2f65e48ce0da439cc4",
+          "collected_at": "2026-12-21T21:22:40Z",
+          "tool": "openssl",
+          "tool_version": "4.1.0",
+          "artifact": "raw/handshake.txt"
+        }
+      ],
+      "remediation": "Use a certificate from a publicly trusted CA, then repeat the command and expect 'Verify return code: 0 (ok)'.",
+      "notes": ""
+    }
+  ]
+}

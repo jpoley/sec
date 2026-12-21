@@ -214,7 +214,7 @@ def test_x5_file_modes_count_only_where_they_mean_something(repo, disk):
         return
     (repo / "a.py").chmod(0o755)
     (repo / ".git/HEAD").chmod(0o755 if disk.startswith("marks") else 0o644)
-    if hostos.keeps_file_modes(repo / ".git") == (disk == "keeps modes"):       # not on a disk that ignores chmod
+    if bool((repo / ".git/HEAD").stat().st_mode & 0o100) == disk.startswith("marks"):     # chmod works on this disk
         assert git_state(repo)[1] is (disk == "keeps modes")
     (repo / "a.py").write_bytes(b"x = 9\ny = 2\n")
     assert git_state(repo)[1] is True, "a changed file still counts"

@@ -164,6 +164,8 @@ def test_f18_moved_head_is_stale(repo, scaffold, tmp_path, asvs):
     p = tmp_path / "c.json"
     p.write_text(json.dumps(fill(scaffold(repo))))
     assert asvs("report", "--checklist", p, "--target-dir", repo).code == 0
+    (repo / "a.py").write_text("x = 1  # edited later\n")
+    assert "uncommitted changes now" in asvs("report", "--checklist", p, "--target-dir", repo).out
     git(repo, "commit", "-q", "--allow-empty", "-m", "two")
     asvs("report", "--checklist", p, "--target-dir", repo).rejects("stale attestation")
 

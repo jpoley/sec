@@ -36,6 +36,8 @@ def warnings(e, cl):
         out.append("the target had uncommitted changes when it was assessed")
     if cl.get("target_dirty") == "unknown":
         out.append("whether the target had uncommitted changes is unknown")
+    if e["dirty_now"]:
+        out.append("the target has uncommitted changes now, so cited lines may differ from the commit")
     if not e["refs_verified"]:
         out.append("evidence refs NOT verified against target (pass --target-dir to check them)")
     return out

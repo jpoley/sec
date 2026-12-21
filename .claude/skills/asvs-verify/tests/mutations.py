@@ -50,7 +50,7 @@ M = {
     "f14": [(S + "SKILL.md", "**Ask before running any scanner.**", "**Run the scanner.**"),
             (P + "data/tool-map.json", '"testssl.sh": {\n   "consent_required": true', '"testssl.sh": {\n   "consent_required": false')],
     "f15": [(S + "SKILL.md", "uvx --reinstall-package asvs-verify", "uvx"),
-            (S + "SKILL.md", "Do not install anything", "uv tool install it")],
+            (S + "SKILL.md", "Do not\ninstall anything", "Run `uv tool install`")],
     "f16": [(P + "__init__.py", '__version__ = "0.2.0"', '__version__ = "5.0.0"'),
             (P + "cli.py", 'p.add_argument("--version", action=_Version)', "")],
     "f17": [(P + "dataset.py", 'if self.sha256 != self.source["sha256"]:', "if False:"),
@@ -91,24 +91,37 @@ M = {
 
 
 def kill(job):
-    issue, n, (path, old, new) = job
+    issue, n, mutant = job
     with tempfile.TemporaryDirectory(prefix="asvs-mutant-") as tmp:
         repo = Path(tmp) / "repo"
         shutil.copytree(REPO, repo, ignore=shutil.ignore_patterns(".logs", "__pycache__", ".venv", ".pytest_cache"))
-        f = repo / path
-        text = f.read_text(encoding="utf-8")
-        if text.count(old) < 1:
-            return issue, n, False, f"mutation target not found in {path}"
-        f.write_text(text.replace(old, new, 1), encoding="utf-8")
-        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider", "-k", issue + "_",
+        if mutant:
+            path, old, new = mutant
+            f = repo / path
+            text = f.read_text(encoding="utf-8")
+            if old not in text:
+                return issue, n, False, f"mutation target not found in {path}"
+            f.write_text(text.replace(old, new, 1), encoding="utf-8")
+        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider", "-k", issue + "_" if mutant else issue,
                             str(repo / S / "tests")], capture_output=True, text=True, cwd=tmp)
         last = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else p.stderr[-200:]
+        if not mutant:
+            return issue, n, p.returncode == 0, last
         # Require real assertion failures. Setup errors do not count.
         return issue, n, p.returncode == 1 and bool(re.search(r"\d+ failed", last)) and "error" not in last, last
 
 
+def control(wanted):
+    """The unmutated copy must pass, or a caught mutant would prove nothing."""
+    return kill(("" if not wanted else " or ".join(i + "_" for i in wanted), 0, None))
+
+
 def main(wanted):
     jobs = [(i, n, m) for i, ms in M.items() if not wanted or i in wanted for n, m in enumerate(ms, 1)]
+    _, _, ok, last = control(wanted)
+    print(f"control (nothing removed): {last}", flush=True)
+    if not ok:
+        return 1
     survived = 0
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for issue, n, killed, last in pool.map(kill, jobs):

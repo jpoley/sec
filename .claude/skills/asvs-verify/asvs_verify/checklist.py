@@ -265,6 +265,7 @@ def evaluate(cl, ds, base_dir=None, target_dir=None):
     top = {k: v for k, v in cl.items() if k != "requirements"}
     for kind in sorted({k for s in strings_in(top) for k in find_secrets(s)}):
         problems.append(("checklist", f"contains what looks like a secret ({kind})"))
+    state = None
     if target_dir is not None:
         state = git_state(target_dir)
         if cl.get("target_commit") and state is None:
@@ -293,7 +294,7 @@ def evaluate(cl, ds, base_dir=None, target_dir=None):
         "partial_scope": len(expected) != full, "in_scope": len(expected), "level_total": full,
         "counts": dict(counts), "problems": problems, "missing_ids": missing,
         "expected": expected, "rows": joined, "verdicts": verdicts,
-        "refs_verified": target_dir is not None,
+        "refs_verified": target_dir is not None, "dirty_now": bool(state and state[1]),
     }
 
 

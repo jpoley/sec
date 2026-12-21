@@ -12,36 +12,46 @@ The first standard is **OWASP ASVS 5.0** (Application Security Verification Stan
 
 | What | Where |
 |---|---|
-| `asvs-verify`, a Claude Code skill that assesses an app and records evidence | `.claude/skills/asvs-verify/` |
+| `asvs-verify`, an agent skill that assesses an app and records evidence | `.claude/skills/asvs-verify/` |
 | `asvs`, the command that sets the scope, stores verdicts and decides the result; works without an LLM | same directory |
 | Security and compliance standards, with links | [`standards.md`](standards.md) |
 | Security tool categories, with a concrete tool for each | [`types.md`](types.md) |
 
 ## Install
 
-You need [`uv`](https://docs.astral.sh/uv/), and Claude Code if you want the skill.
-The command uses only the Python standard library, so it works offline. uv downloads
-Python itself if you do not have version 3.10 or later.
+You need Python 3.10 or later and git. The command uses only the Python standard library,
+so it works offline and there is nothing to build. On Windows, use `py -3` in place of
+`python3` everywhere below.
 
-**In this repository** there is nothing to install. Claude Code finds the skill here,
-and uv runs the command from source:
-
-```bash
-uv run --script .claude/skills/asvs-verify/asvs.py --version
-```
-
-**In all your projects**, copy or symlink the skill, then restart Claude Code. The
-skill directory is self-contained.
+**In this repository** there is nothing to install:
 
 ```bash
-mkdir -p ~/.claude/skills
-ln -s "$(pwd)/.claude/skills/asvs-verify" ~/.claude/skills/asvs-verify
+python3 -I .claude/skills/asvs-verify/asvs.py --version
 ```
+
+**In all your projects**, copy the skills to where your harness looks for them, then
+restart it. This works the same on macOS, Linux and Windows:
+
+```bash
+python3 scripts/install-skills --harness claude,codex,opencode,pi
+python3 scripts/install-skills --check
+```
+
+| Harness | Copied to |
+|---|---|
+| Claude Code | `~/.claude/skills` |
+| Codex, opencode, pi | `~/.agents/skills` |
+
+`--check` lists every copy your harnesses could load, and exits 1 if one is out of date.
+**Run it after updating this repository.** An old copy in your home directory can silently
+replace the current one. Add `--scope project --dir ../my-app` to install into one project
+instead.
 
 To have a bare `asvs` on your PATH, run
-`uv tool install --from .claude/skills/asvs-verify asvs-verify`. This downloads the
-pinned build backend from PyPI, so it needs network access. It is also a copy: after
-updating this repository, run it again with `--reinstall`.
+`uv tool install --from .claude/skills/asvs-verify asvs-verify`. This needs
+[`uv`](https://docs.astral.sh/uv/) and downloads the pinned build backend from PyPI, so it
+needs network access. It is also a copy: after updating this repository, run it again with
+`--reinstall`.
 
 ## Quick start
 
@@ -49,7 +59,7 @@ This example uses this repository as the target. Run it from the repository root
 
 <!-- test: quickstart -->
 ```bash
-asvs() { uv run --script .claude/skills/asvs-verify/asvs.py "$@"; }
+asvs() { python3 -I .claude/skills/asvs-verify/asvs.py "$@"; }
 asvs scaffold --level L2 --chapter V6,V7,V8 --target "my-api" \
   --assessor "Your name" --target-dir . --out /tmp/asvs.json
 asvs report --checklist /tmp/asvs.json

@@ -6,7 +6,7 @@ import sys
 from collections import OrderedDict
 from pathlib import Path
 
-from . import __version__, assess, issues, probes, render, store, verify
+from . import __version__, assess, hostos, issues, probes, render, store, verify
 from . import catalog as cat
 from .errors import ZtaError
 from .gitstate import git_state
@@ -245,7 +245,8 @@ def cmd_render(args):
 
 def cmd_issues(args):
     cl = store.load(args.checklist)
-    text = issues.render(cl, assess.evaluate(cl), args.collective, args.fails_only, issues.check_repo(args.repo))
+    text = issues.render(cl, assess.evaluate(cl), args.collective, args.fails_only,
+                         issues.check_repo(args.repo), args.out_dir, args.force)
     if args.out:
         store.write(args.out, text, force=args.force)
         print(f"wrote {one_line(args.out)}")
@@ -326,13 +327,15 @@ def _parser():
     sp.add_argument("--collective", action="store_true", help="one issue with a task list")
     sp.add_argument("--fails-only", action="store_true")
     sp.add_argument("--repo", help="owner/name for the gh commands")
-    sp.add_argument("--out")
+    sp.add_argument("--out", help="write the text to a file instead of printing it")
+    sp.add_argument("--out-dir", help="write each issue body here, and print the gh commands that use them")
     sp.add_argument("--force", action="store_true", help="replace an existing file")
     add("verify-dataset", cmd_verify_dataset, "prove the catalogue matches the bundled paper")
     return p
 
 
 def main(argv=None):
+    hostos.utf8_output(sys.stdout, sys.stderr)
     try:
         args = _parser().parse_args(argv)
         args.func(args)

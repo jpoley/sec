@@ -11,7 +11,7 @@ from pathlib import Path
 from . import __version__
 from . import checklist as cl_mod
 from . import evidence as ev
-from . import render
+from . import hostos, render
 from .dataset import LEVELS, Dataset, ToolMap
 from .errors import AsvsError
 from .gitstate import SHA, git_state
@@ -164,14 +164,17 @@ def _new_record(args, base):
         if given:
             raise AsvsError("--kind is required when recording evidence")
         return None
-    rec = {"kind": args.kind, "ref": args.ref or "", "excerpt": excerpt or "",
+    ref = args.ref or ""
+    if args.kind in ("file_line", "config"):
+        ref = ev.portable_path(ref)
+    rec = {"kind": args.kind, "ref": ref, "excerpt": excerpt or "",
            "sha256": ev.sha256_text(excerpt or ""), "collected_at": args.collected_at or ev.utc_now()}
     if args.tool:
         rec["tool"] = args.tool
     if args.tool_version:
         rec["tool_version"] = args.tool_version
     if args.artifact:
-        rec["artifact"] = args.artifact
+        rec["artifact"] = ev.portable_path(args.artifact)
         path = ev._inside(base, args.artifact)
         if path is None:
             raise AsvsError("--artifact must be a file below the checklist's directory")
@@ -329,9 +332,7 @@ def build_parser():
 
 
 def main(argv=None):
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+    hostos.utf8_output(sys.stdout, sys.stderr)
     try:
         args = build_parser().parse_args(argv)
         code = args.func(args)

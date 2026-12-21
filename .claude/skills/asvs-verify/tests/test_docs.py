@@ -4,14 +4,16 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from conftest import REPO, SKILL, run
+from conftest import BASH, REPO, SKILL, run
 
 read = lambda p: p.read_text(encoding="utf-8")
 README, SKILL_MD = read(REPO / "README.md"), read(SKILL / "SKILL.md")
 MAP = json.loads(read(SKILL / "asvs_verify/data/tool-map.json"))
+PYTHON = Path(sys.executable).as_posix()
 P0 = [14, 15, 16, 17, 18, 19, 22, 23]
 
 
@@ -55,8 +57,8 @@ def test_f12_example_states_versions_and_provenance():
 def test_f13_readme_quickstart_output_is_real(tmp_path):
     code = re.search(r"<!-- test: quickstart -->\n```bash\n(.*?)```", README, re.S)[1]
     want = re.search(r"<!-- test: quickstart output -->\n```text\n(.*?)```", README, re.S)[1]
-    code = code.replace("/tmp/asvs.json", str(tmp_path / "asvs.json"))
-    r = run(["bash", "-c", code], REPO)
+    code = code.replace("/tmp/asvs.json", (tmp_path / "asvs.json").as_posix())
+    r = run([BASH, "-c", code.replace("python3", f"'{PYTHON}'")], REPO)
     norm = lambda t: re.sub(r"(Uncommitted changes: )\w+|!! the target had uncommitted.*\n", r"\1", re.sub(
         r"[0-9a-f]{40,64}|\d{4}-\d\d-\d\dT[\d:]+Z", "#", re.sub(r"-> \S+", "-> F", t)))
     assert r.code == 2 and norm(r.out) == norm(want), r.out + r.err
@@ -99,16 +101,21 @@ def test_f15_skill_installs_nothing():
         assert "uvx" not in doc                         # it runs a stale build on recent uv
 
 
+def documented(skill):
+    """The command in SKILL.md, with the real Python and directory filled in."""
+    command = re.search(r"^python3 .*--version$", SKILL_MD, re.M)[0]
+    return command.replace("python3", f"'{PYTHON}'").replace("/absolute/path/to/asvs-verify", skill.as_posix())
+
+
 def test_f15_source_edits_take_effect(tmp_path):
     skill = tmp_path / "my skills/asvs-verify"
     shutil.copytree(SKILL, skill, ignore=shutil.ignore_patterns("__pycache__", "tests"))
     before = sorted(p.relative_to(skill) for p in skill.rglob("*"))
-    command = re.search(r"^.*uv run .*--version$", SKILL_MD, re.M)[0]        # exactly as documented
-    version = lambda: run(["bash", "-c", command], tmp_path, SKILL=str(skill)).out
+    version = lambda: run([BASH, "-c", documented(skill)], tmp_path).out
     cli = skill / "asvs_verify/cli.py"
     assert version().startswith("asvs ")
     for name in ("one", "two", "six"):      # same length, so size-based caching would miss it
-        cli.write_text(re.sub(r'f"\w+ \{__version__\}', f'f"{name} {{__version__}}', cli.read_text()))
+        cli.write_text(re.sub(r'f"\w+ \{__version__\}', f'f"{name} {{__version__}}', read(cli)), encoding="utf-8")
         assert version().startswith(name + " ")
     assert sorted(p.relative_to(skill) for p in skill.rglob("*")) == before     # leaves nothing behind
 
@@ -116,17 +123,19 @@ def test_f15_source_edits_take_effect(tmp_path):
 def test_f15_target_directory_cannot_hijack_the_engine(tmp_path):
     """The command is run from inside the repository under test, which is untrusted."""
     target, mark = tmp_path / "target", tmp_path / "hijacked"
-    python = target / ".venv/bin/python"
-    python.parent.mkdir(parents=True)
-    python.write_text(f"#!/bin/sh\ntouch '{mark}'\nexec {sys.executable} \"$@\"\n")
-    python.chmod(0o755)
-    (target / ".venv/pyvenv.cfg").write_text(f"home = {sys.base_prefix}/bin\nversion_info = {sys.version.split()[0]}\n")
-    for name in ("json", "argparse", "asvs_verify", "sitecustomize"):
+    target.mkdir()
+    for name in ("json", "argparse", "asvs_verify", "sitecustomize", "usercustomize"):
         (target / f"{name}.py").write_text(f"open({str(mark)!r}, 'w')\n")
     (target / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1"\ndependencies = ["no-such-package-x"]\n')
-    command = re.search(r"^.*uv run .*--version$", SKILL_MD, re.M)[0]
-    r = run(["bash", "-c", command], target, SKILL=str(SKILL))
-    assert r.code == 0 and r.out.startswith("asvs ") and not mark.exists(), r.err
+    for path in ("", ".", str(target)):         # PYTHONPATH=. is common in development shells
+        r = run([BASH, "-c", documented(SKILL)], target, PYTHONPATH=path)
+        assert r.code == 0 and r.out.startswith("asvs ") and not mark.exists(), r.err
+
+
+def test_f15_uv_fallback_ignores_the_target_project(tmp_path):
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1"\ndependencies = ["no-such-package-x"]\n')
+    assert "use `uv run --script` in place of `python3 -I`" in flat(SKILL_MD)
+    assert run(["uv", "run", "--script", SKILL / "asvs.py", "--version"], tmp_path).out.startswith("asvs ")
 
 
 # F22: self-contained skill

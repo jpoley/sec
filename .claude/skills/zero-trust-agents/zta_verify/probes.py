@@ -11,6 +11,7 @@ import re
 import stat
 from pathlib import Path
 
+from . import hostos
 from .errors import ZtaError
 from .gitstate import tracked_files
 from .probe_defs import FLAG_PROBES, PROBES
@@ -61,12 +62,19 @@ def _is_own_skill(path):
     return (path / "SKILL.md").is_file() and (path / "zta_verify").is_dir()
 
 
+def _leads_elsewhere(path):
+    try:
+        return hostos.is_link(path)
+    except OSError:
+        return True
+
+
 def _walk(top):
     """Yield (relative path, absolute path, size, own) for regular files, in a fixed order."""
     own = []
     for root, dirs, names in os.walk(top):
         here = Path(root)
-        dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS)
+        dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS and not _leads_elsewhere(here / d))
         if here != top and _is_own_skill(here):
             own.append(here)
         inside = any(o == here or o in here.parents for o in own)

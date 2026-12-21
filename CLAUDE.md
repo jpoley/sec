@@ -70,9 +70,9 @@ Located at `.claude/skills/asvs-verify/`. It:
   evidence per requirement; `asvs report` treats the checklist as untrusted input;
 - generates concrete remediations for gaps.
 
-Quick check that it works (requires [`uv`](https://docs.astral.sh/uv/)):
+Quick check that it works (the tests need [`uv`](https://docs.astral.sh/uv/)):
 ```bash
-uv run --script .claude/skills/asvs-verify/asvs.py stats --level L2
+python3 -I .claude/skills/asvs-verify/asvs.py stats --level L2
 uv run --with pytest pytest .claude/skills/asvs-verify/tests   # test the engine
 ```
 

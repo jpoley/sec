@@ -8,6 +8,7 @@ import stat
 import tempfile
 from pathlib import Path
 
+from . import hostos
 from .errors import ZtaError
 from .textsafe import one_line
 
@@ -80,7 +81,7 @@ def write(path, text, force=True):
             fh.flush()
             os.fsync(fh.fileno())
         os.chmod(tmp, mode)
-        os.replace(tmp, path)
+        hostos.replace(tmp, path)
         tmp = None
     except UnicodeEncodeError:
         raise ZtaError("text contains characters that cannot be stored as UTF-8") from None
@@ -95,14 +96,11 @@ def write(path, text, force=True):
 @contextlib.contextmanager
 def locked(path):
     """Hold an exclusive lock for a read-modify-write, so parallel `zta set` calls all land."""
-    import fcntl                         # POSIX only, like the rest of `zta set`
     path = Path(path).resolve()
     if not path.exists():
         raise ZtaError(f"cannot read checklist {one_line(path)}: no such file")
-    # Lock the directory: the file itself is replaced by each write.
-    fd = os.open(path.parent, os.O_RDONLY)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
+        with hostos.exclusive(path):
+            yield
+    except OSError as e:
+        raise ZtaError(f"cannot update checklist {one_line(path)}: {e.strerror}") from None

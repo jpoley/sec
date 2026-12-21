@@ -15,15 +15,19 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import hostos
 from .errors import AsvsError
 
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
 def _git(args, env, cwd):
+    git = hostos.find_program("git", avoid=cwd)
+    if git is None:
+        raise AsvsError("git is not installed; use --commit or --build-digest")
     try:
-        p = subprocess.run(["git", *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, errors="replace", timeout=120)
+        p = subprocess.run([git, *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     except FileNotFoundError:
         raise AsvsError("git is not installed; use --commit or --build-digest") from None
     except subprocess.TimeoutExpired:
@@ -31,6 +35,14 @@ def _git(args, env, cwd):
     if p.returncode != 0:
         raise AsvsError("cannot read git state of the target; use --commit or --build-digest")
     return p.stdout
+
+
+def _scratch():
+    try:
+        return tempfile.TemporaryDirectory(prefix="asvs-git-")
+    except OSError as e:
+        raise AsvsError(f"--target-dir needs a writable temporary directory: {e.strerror}; "
+                        "set TMPDIR (TEMP on Windows), or use --commit") from None
 
 
 def git_state(target_dir):
@@ -44,18 +56,19 @@ def git_state(target_dir):
         top = top.parent
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"       # Windows: never search the target for programs
     out = _git(["rev-parse", "--absolute-git-dir", "--git-common-dir", "HEAD"], env, top)
     git_dir, common, head = out.split("\n")[:3]
     common = (top / common).resolve()
     if not SHA.fullmatch(head):
         raise AsvsError("the target repository has no commit to attest")
-    with tempfile.TemporaryDirectory(prefix="asvs-git-") as tmp:
+    with _scratch() as tmp:
         tmp = Path(tmp)
         (tmp / "refs").mkdir()
-        (tmp / "HEAD").write_text(head + "\n")
+        (tmp / "HEAD").write_text(head + "\n", newline="\n")
         fmt = "\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n" \
             if len(head) == 64 else "\trepositoryformatversion = 0\n"
-        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt)
+        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt, newline="\n")
         for shared in Path(git_dir).glob("sharedindex.*"):
             shutil.copy2(shared, tmp / shared.name)
         if (Path(git_dir) / "index").exists():
@@ -66,6 +79,6 @@ def git_state(target_dir):
             shutil.copyfile(common / "info" / "exclude", tmp / "info" / "exclude")
         env.update(GIT_DIR=str(tmp), GIT_WORK_TREE=str(top),
                    GIT_OBJECT_DIRECTORY=str(common / "objects"))
-        status = _git(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
+        status = _git(["-c", "core.fsmonitor=false", "-c", f"core.hooksPath={tmp / 'no-hooks'}",
                        "status", "--porcelain", "--ignore-submodules=all"], env, top)
     return head, bool(status.strip())

@@ -1,0 +1,45 @@
+# Tests the installer, and both skills inside WSL. It does not scan or gate anyone's project.
+name: repo tests
+
+on:
+  push:
+    branches: [main, "ci/**"]     # ci/**: check Windows before opening a pull request
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0            # one test installs an old version from history
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version: "3.10"
+      - run: uv run --no-project --with pytest==8.4.2 pytest tests -q -rs
+
+  wsl:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        disk: [linux, windows]      # ~/ inside WSL, or /mnt/c
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: wsl --install -d Ubuntu-24.04 --no-launch
+      - run: wsl -d Ubuntu-24.04 -u root -- bash tests/wsl.sh ${{ matrix.disk }}

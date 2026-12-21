@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,43 @@ REPO = SKILL.parents[2]
 sys.path.insert(0, str(SKILL))
 COMMIT = "a" * 40
 NOW = "2026-01-02T03:04:05Z"
+
+# Tests that cannot run somewhere, and why. Any other skip fails the run.
+SKIPS = {
+    "test_x6_documented_commands_run_in_every_shell": "that shell is not installed here",
+    "test_x3_open_file_on_windows": "only Windows refuses to replace an open file",
+    "test_x5_junction": "only Windows has junctions",
+    "test_x5_windows_paths": "only Windows gives these names a special meaning",
+    "test_f20_mode_survives": "Windows has no permission bits",
+}
+BASH = shutil.which("bash")         # by path: on Windows the bare name starts WSL
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    rep = (yield).get_result()
+    if rep.skipped and item.originalname not in SKIPS:
+        rep.outcome, rep.longrepr = "failed", f"unlisted skip of {item.name}: add it to SKIPS with a reason"
+
+
+def only(condition, name):
+    return pytest.mark.skipif(not condition, reason=SKIPS[name])
+
+
+def shell_script(shell, lines):
+    """argv that runs simple one-line commands in a shell and stops if one cannot start."""
+    if shell == "bash":
+        return [BASH, "-c", "\n".join(lines)]
+    return [shutil.which(shell), "-NoProfile", "-NonInteractive", "-Command", "\n".join(lines) + "\nexit 0"]
+
+
+def in_shell(shell, line, skill, launcher):
+    """A documented command with its short name replaced by the real one for this machine."""
+    python, script = Path(sys.executable).as_posix(), (skill / launcher).as_posix()
+    call = f'"{python}" -I "{script}" '
+    return ("& " if shell != "bash" else "") + call + line.split(" ", 1)[1]
+
+
 
 
 class Result:

@@ -17,6 +17,8 @@ evidence, and every gap needs a remediation.
 3. **Ask before running any scanner.** Propose the exact command, say what it
    touches, and wait for the engineer to approve that command. Approval covers
    that one command only. If they decline, leave the requirement NEEDS-EVIDENCE.
+   Approval is the engineer saying yes in this conversation. Being technically able to
+   run a command is not approval. If nobody can answer, the answer is no.
 4. **Network targets need authorization.** Before any command that contacts a
    host or cloud account, the engineer must confirm they are authorized to test
    it. Never contact a host they have not named. This includes simple requests
@@ -29,19 +31,25 @@ evidence, and every gap needs a remediation.
 
 ## Running `asvs`
 
-It needs [`uv`](https://docs.astral.sh/uv/). If `uv` is missing, tell the engineer
-and stop. `SKILL` is the absolute path of the directory holding this file.
+It needs Python 3.10 or later. `--target-dir` also needs git. Nothing is installed, and it
+runs from source, so it is never outdated.
 
 ```bash
-SKILL="/absolute/path/to/asvs-verify"
-uv run --script "$SKILL/asvs.py" --version
+python3 -I "/absolute/path/to/asvs-verify/asvs.py" --version
 ```
 
-Below, `asvs` stands for that command up to and including `asvs.py"`. It runs the
-engine from source, so it is never outdated. Keep `--script`: without it uv would load
-the target repository's own Python project. Do not
-install anything on the engineer's machine. If they already have `asvs` on their PATH, use it only
-when its `--version` output matches the command above.
+- Use the absolute path of the directory holding this file.
+- On Windows, use `py -3` or `python` in place of `python3`.
+- If none of them prints an `asvs` version, use `uv run --script` in place of `python3 -I`. If `uv`
+  is missing too, tell the engineer and stop.
+- Keep `-I`. Without it, files in the target repository could run as part of `asvs`.
+
+Below, `asvs` stands for that command up to and including `asvs.py"`. The examples work in bash,
+zsh and PowerShell. Shells treat quotes inside text differently, so
+put an excerpt that contains any in a file and use `--excerpt-file`.
+
+If `asvs` is already on the engineer's PATH, use it only when its `--version` output
+matches the command above. Do not install anything on their machine.
 
 ## Workflow
 
@@ -49,12 +57,12 @@ when its `--version` output matches the command above.
 
 Confirm the target, the level (default L2; see `references/levels.md`), the
 chapters, who the assessor is, and where the checklist should be saved. Keep it
-outside the target repository or in an ignored path.
+outside the target repository or in an ignored path. If a sandbox blocks that, use the
+system's temporary directory.
 
 ```bash
 asvs stats --level L2 --chapter V6,V7
-asvs scaffold --level L2 --chapter V6,V7 --target "acme-api" \
-  --assessor "Name of the accountable person" --target-dir ./acme-api --out /path/asvs.json
+asvs scaffold --level L2 --chapter V6,V7 --target "acme-api" --assessor "Name of the accountable person" --target-dir ./acme-api --out /path/asvs.json
 ```
 
 For a target without a local git repository, replace `--target-dir` with
@@ -75,12 +83,9 @@ described in `references/types.md`. A clean scan never settles a `hybrid` or
 Record each verdict:
 
 ```bash
-asvs set V6.2.1 --checklist asvs.json --target-dir ./acme-api --verdict PASS \
-  --kind file_line --ref src/auth.py:42 --excerpt "MIN_PASSWORD_LENGTH = 12"
+asvs set V6.2.1 --checklist asvs.json --target-dir ./acme-api --verdict PASS --kind file_line --ref src/auth.py:42 --excerpt "MIN_PASSWORD_LENGTH = 12"
 
-asvs set V6.2.4 --checklist asvs.json --verdict FAIL \
-  --kind command --ref "rg -n breached src" --excerpt-file out.txt \
-  --tool ripgrep --tool-version 15.0 --remediation "Check new passwords against ..."
+asvs set V6.2.4 --checklist asvs.json --verdict FAIL --kind command --ref "rg -n breached src" --excerpt-file out.txt --tool ripgrep --tool-version 15.0 --remediation "Check new passwords against ..."
 ```
 
 - Evidence kinds: `file_line`, `config`, `command`, `test`, `doc`. `command` and

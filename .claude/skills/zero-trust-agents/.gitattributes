@@ -1,0 +1,2 @@
+# Never convert line endings: the dataset, the paper and raw evidence are checked byte for byte.
+* -text

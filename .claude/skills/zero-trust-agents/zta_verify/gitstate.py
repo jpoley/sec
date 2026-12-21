@@ -15,13 +15,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import hostos
 from .errors import ZtaError
 
 
 def _git(args, env, cwd):
+    git = hostos.find_program("git", avoid=cwd)
+    if git is None:
+        raise ZtaError("git is not installed")
     try:
-        p = subprocess.run(["git", *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, errors="replace", timeout=120)
+        p = subprocess.run([git, *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     except FileNotFoundError:
         raise ZtaError("git is not installed") from None
     except subprocess.TimeoutExpired:
@@ -42,11 +46,20 @@ def _top(target_dir):
     return top
 
 
+def _scratch():
+    try:
+        return tempfile.TemporaryDirectory(prefix="zta-git-")
+    except OSError as e:
+        raise ZtaError(f"reading git state needs a writable temporary directory: {e.strerror}; "
+                       "set TMPDIR (TEMP on Windows)") from None
+
+
 @contextlib.contextmanager
 def _sandbox(top):
     """Yield (HEAD, env) where env points git at a throwaway directory without the repo's config."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"       # Windows: never search the target for programs
     out = _git(["rev-parse", "--absolute-git-dir", "--git-common-dir"], env, top)
     git_dir, common = out.split("\n")[:2]
     common = (top / common).resolve()
@@ -54,13 +67,13 @@ def _sandbox(top):
         head = _git(["rev-parse", "--verify", "HEAD"], env, top).strip()
     except ZtaError:
         head = ""                   # a repository without commits
-    with tempfile.TemporaryDirectory(prefix="zta-git-") as tmp:
+    with _scratch() as tmp:
         tmp = Path(tmp)
         (tmp / "refs").mkdir()
-        (tmp / "HEAD").write_text((head or "ref: refs/heads/none") + "\n")
+        (tmp / "HEAD").write_text((head or "ref: refs/heads/none") + "\n", newline="\n")
         fmt = "\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n" \
             if len(head) == 64 else "\trepositoryformatversion = 0\n"
-        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt)
+        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt, newline="\n")
         for shared in Path(git_dir).glob("sharedindex.*"):
             shutil.copy2(shared, tmp / shared.name)
         if (Path(git_dir) / "index").exists():
@@ -74,7 +87,9 @@ def _sandbox(top):
         yield head, env
 
 
-_SAFE = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+def _safe(env):
+    """Options that stop git running anything. The hooks directory named here does not exist."""
+    return ["-c", "core.fsmonitor=false", "-c", f"core.hooksPath={os.path.join(env['GIT_DIR'], 'no-hooks')}"]
 
 
 def git_state(target_dir):
@@ -86,7 +101,7 @@ def git_state(target_dir):
     if top is None:
         return None
     with _sandbox(top) as (head, env):
-        status = _git([*_SAFE, "status", "--porcelain", "--ignore-submodules=all"], env, top)
+        status = _git([*_safe(env), "status", "--porcelain", "--ignore-submodules=all"], env, top)
     return head or None, bool(status.strip())
 
 
@@ -97,7 +112,7 @@ def tracked_files(target_dir):
         return None
     prefix = Path(target_dir).resolve().relative_to(top).as_posix()
     with _sandbox(top) as (_head, env):
-        names = _git([*_SAFE, "ls-files", "-z"], env, top).split("\0")
+        names = _git([*_safe(env), "ls-files", "-z"], env, top).split("\0")
     if prefix == ".":
         return {n for n in names if n}
     return {n[len(prefix) + 1:] for n in names if n.startswith(prefix + "/")}

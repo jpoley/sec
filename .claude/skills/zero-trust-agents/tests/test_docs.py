@@ -18,16 +18,6 @@ def test_i9_frontmatter_and_length():
     assert len(SKILL_MD.splitlines()) <= 120
 
 
-def test_i9_quick_start_runs_as_written(tree, tmp_path):
-    code = re.search(r"## Quick start.*?```bash\n(.*?)```", SKILL_MD, re.S)[1]
-    code = code.replace("/absolute/path/to/zero-trust-agents", str(SKILL))
-    work = tree({"repo/src/agent.py": "x = 1\n"})
-    r = run(["bash", "-ec", code], work).ok()
-    order = re.findall(r"^zta ([a-z-]+)", code, re.M)
-    assert order == ["profile-suggest", "scaffold", "probe", "set", "report", "render"]
-    assert "RESULT: NON-CONFORMANT (INCOMPLETE" in r.out and (work / "assessment.md").exists()
-
-
 def test_i9_maintainer_content_moved_out():
     assert "references/maintenance.md" in SKILL_MD
     for word in ("verify-dataset", "uv cache", "wheel", "pyproject"):
@@ -67,15 +57,17 @@ def test_i9_launcher_ignores_the_target_directory(tmp_path):
     for name in ("json", "argparse", "zta_verify", "sitecustomize"):
         (tmp_path / f"{name}.py").write_text(f"open({str(mark)!r}, 'w')\n")
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1"\ndependencies = ["no-such-package-x"]\n')
-    r = run(["uv", "run", "--script", SKILL / "zta.py", "--version"], tmp_path)
-    assert r.code == 0 and r.out.startswith("zta ") and not mark.exists(), r.err
+    for path in ("", ".", str(tmp_path)):       # PYTHONPATH=. is common in development shells
+        r = run([sys.executable, "-I", SKILL / "zta.py", "--version"], tmp_path, PYTHONPATH=path)
+        assert r.code == 0 and r.out.startswith("zta ") and not mark.exists(), r.err
+    assert run(["uv", "run", "--script", SKILL / "zta.py", "--version"], tmp_path).out.startswith("zta ")
 
 
 def test_i9_edits_take_effect_and_leave_nothing_behind(skill_copy, tmp_path):
     before = sorted(skill_copy.rglob("*"))
     init = skill_copy / "zta_verify/__init__.py"
     for v in ("7.7.7", "8.8.8"):
-        init.write_text(re.sub(r'"[\d.]+"', f'"{v}"', read(init)))
+        init.write_text(re.sub(r'"[\d.]+"', f'"{v}"', read(init)), encoding="utf-8")
         assert run(["uv", "run", "--script", skill_copy / "zta.py", "--version"], tmp_path).out == f"zta {v}\n"
     assert sorted(skill_copy.rglob("*")) == before
 

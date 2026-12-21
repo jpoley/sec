@@ -10,6 +10,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from . import hostos
+
 KINDS = ("file_line", "command", "config", "test", "doc")
 FIELDS = ("kind", "ref", "excerpt", "sha256", "tool", "tool_version", "collected_at", "artifact")
 TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
@@ -95,8 +97,15 @@ def check_evidence(evidence):
     return [p for rec in evidence for p in check_record(rec)]
 
 
+def portable_path(path):
+    """Store `/` on every platform, so a checklist made on Windows verifies elsewhere."""
+    return path.replace("\\", "/") if hostos.WINDOWS else path
+
+
 def _inside(root, rel):
-    """Resolve rel below root, following symlinks. None if it escapes or is no file."""
+    """Resolve rel below root, following links. None if it escapes or is no ordinary file."""
+    if hostos.WINDOWS and hostos.is_special_windows_path(rel):
+        return None
     try:
         base = Path(root).resolve()
         path = (base / rel).resolve()

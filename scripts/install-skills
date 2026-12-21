@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Copy this repository's skills to where a harness looks for them, or check the copies there.
+
+    python3 scripts/install-skills --harness claude,codex,opencode,pi
+    python3 scripts/install-skills --harness codex --scope project --dir ../my-app
+    python3 scripts/install-skills --check
+    python3 scripts/install-skills --uninstall --harness codex
+
+It copies files rather than linking them, uses no network, and never replaces or removes a
+copy it did not install, or one that was edited, unless you add --force.
+"""
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+if sys.version_info < (3, 10):
+    sys.exit("error: install-skills needs Python 3.10 or later")
+
+SOURCE = Path(__file__).resolve().parent.parent / ".claude/skills"
+SKILLS = {"asvs-verify": "asvs.py", "zero-trust-agents": "zta.py"}      # skill -> launcher
+RECORD = ".install-record.json"
+SKIP = {"__pycache__", ".venv", ".pytest_cache", ".ruff_cache", ".DS_Store", RECORD}
+INSTALL_TO = {"claude": ".claude/skills", "codex": ".agents/skills",
+              "opencode": ".agents/skills", "pi": ".agents/skills"}
+# Every place each harness loads skills from, lowest precedence first where one overrides another.
+USER = {"claude": [".claude/skills"], "codex": [".agents/skills", ".codex/skills"],
+        "opencode": [".claude/skills", ".agents/skills", ".config/opencode/skills"],
+        "pi": [".agents/skills", ".pi/agent/skills"]}
+PROJECT = {"claude": [".claude/skills"], "codex": [".agents/skills", ".codex/skills"],
+           "opencode": [".claude/skills", ".agents/skills", ".opencode/skills"],
+           "pi": [".agents/skills", ".pi/skills"]}
+
+
+class Refused(Exception):
+    pass
+
+
+def hashes(folder):
+    """{relative path: sha256} for everything in a skill directory that is not a cache."""
+    out = {}
+    for root, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for name in names:
+            if name not in SKIP and not name.endswith(".pyc"):
+                path = Path(root, name)
+                data = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
+                out[path.relative_to(folder).as_posix()] = hashlib.sha256(data).hexdigest()
+    return out
+
+
+def record(folder):
+    try:
+        files = json.loads((folder / RECORD).read_text(encoding="utf-8"))["files"]
+        return files if isinstance(files, dict) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def state(folder, skill):
+    """(state, explanation) of one copy. 'mine' means replacing it loses nothing."""
+    have, want, noted = hashes(folder), hashes(SOURCE / skill), record(folder)
+    if have == want:
+        return "current", "matches this repository"
+    if noted == have:
+        return "stale", "installed from another version of this repository"
+    if noted is not None:
+        changed = sorted(f for f in set(have) | set(noted) if have.get(f) != noted.get(f))
+        return "modified", f"{len(changed)} file(s) changed since it was installed, such as {changed[0]}"
+    if SKILLS[skill] not in have:
+        return "stale", f"no {SKILLS[skill]}, so it is older than this script; not installed by it"
+    return "unknown", "differs from this repository, and was not installed by this script"
+
+
+def replaceable(folder, skill):
+    """True if nothing would be lost: absent, or exactly as this script installed it."""
+    if not os.path.lexists(folder):
+        return True
+    return not folder.is_symlink() and record(folder) == hashes(folder)
+
+
+def _is_ours(folder, skill):
+    """Skills are matched by the name in SKILL.md, because that is what some harnesses use."""
+    if folder.name == skill:
+        return True
+    try:
+        head = (folder / "SKILL.md").read_text(encoding="utf-8", errors="replace")[:2000]
+    except OSError:
+        return False
+    return bool(re.search(rf"^name:\s*[\"']?{re.escape(skill)}[\"']?\s*$", head, re.M))
+
+
+def places(harnesses, home, project):
+    """[(directory, [harnesses that read it], 'user' or 'project')], in a fixed order."""
+    found = {}
+    def add(base, table, scope):
+        for h in harnesses:
+            for rel in table[h]:
+                found.setdefault((base / rel, scope), []).append(h)
+    add(home, USER, "user")
+    if project:
+        for base in [project, *project.parents]:
+            if base == home:
+                break
+            add(base, PROJECT, "project")
+            if (base / ".git").exists():
+                break
+    return [(folder, hs, scope) for (folder, scope), hs in found.items()]
+
+
+def check(harnesses, home, project):
+    bad, seen = 0, {}
+    for folder, readers, scope in places(harnesses, home, project):
+        if not folder.is_dir():
+            continue
+        for copy in sorted(p for p in folder.iterdir() if p.is_dir()):
+            for skill in SKILLS:
+                if _is_ours(copy, skill):
+                    what, why = state(copy, skill)
+                    bad += what != "current"
+                    print(f"{what:9} {copy}\n          {scope} copy, read by {', '.join(readers)}: {why}")
+                    for h in readers:
+                        seen.setdefault((h, skill), []).append((scope, copy, what))
+    for (h, skill), copies in seen.items():
+        if h == "claude":           # a user copy hides a project copy
+            hidden = [c for s, c, _ in copies if s == "project"]
+            over = [(c, w) for s, c, w in copies if s == "user"]
+            if hidden and over:
+                print(f"note: Claude Code uses {over[0][0]} ({over[0][1]}) and ignores {hidden[0]}")
+        elif len(copies) > 1:
+            print(f"note: {h} finds {len(copies)} copies of {skill}")
+    if not seen:
+        print("no copies found")
+    return 1 if bad or not seen else 0
+
+
+def _staging(skills_dir):
+    """A directory on the same disk that no harness searches for skills."""
+    return skills_dir.resolve().parent / ".install-skills-tmp"
+
+
+def recover(folder):
+    """Put back a copy that an interrupted run had moved aside."""
+    old = _staging(folder.parent) / (folder.name + ".old")
+    if old.is_dir() and not os.path.lexists(folder):
+        os.replace(old, folder)
+
+
+def install(folder, skill):
+    """Build the new copy beside the old one, then swap. Never leaves a mixture in place."""
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    staging = _staging(folder.parent)
+    staging.mkdir(exist_ok=True)
+    old, new = staging / (folder.name + ".old"), Path(tempfile.mkdtemp(prefix=folder.name + ".", dir=staging))
+    try:
+        shutil.copytree(SOURCE / skill, new, dirs_exist_ok=True,
+                        ignore=lambda _d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
+        text = json.dumps({"skill": skill, "files": hashes(new)}, indent=1, sort_keys=True) + "\n"
+        (new / RECORD).write_text(text, encoding="utf-8", newline="\n")
+        if hashes(new) != hashes(SOURCE / skill):
+            raise Refused(f"the copy of {skill} does not match its source")
+        os.chmod(new, 0o755)
+        if folder.is_symlink():
+            folder.unlink()             # the link only, never what it points to
+        elif folder.exists():
+            _remove(old)
+            os.replace(folder, old)
+        try:
+            os.replace(new, folder)
+        except BaseException:
+            recover(folder)
+            raise
+        _remove(old)
+    finally:
+        _remove(new)
+        _tidy(staging)
+
+
+def _remove(folder):
+    if folder.is_dir():
+        shutil.rmtree(folder)
+
+
+def _tidy(staging):
+    try:
+        staging.rmdir()                 # only if empty
+    except OSError:
+        pass
+
+
+def uninstall(folder, force):
+    """Remove the files this script installed, or everything with --force."""
+    if folder.is_symlink():
+        return folder.unlink()
+    if force:
+        return shutil.rmtree(folder)
+    for rel in record(folder):
+        (folder / rel).unlink()
+    (folder / RECORD).unlink()
+    for root, dirs, names in os.walk(folder, topdown=False):
+        if os.path.basename(root) == "__pycache__" and all(n.endswith(".pyc") for n in names) and not dirs:
+            shutil.rmtree(root)
+        elif not os.listdir(root):
+            os.rmdir(root)
+
+
+def change(args, base):
+    targets = dict.fromkeys(base / INSTALL_TO[h] / s for h in args.harness for s in args.skill)
+    verb = "remove" if args.uninstall else "install"
+    todo = []
+    for folder in targets:
+        skill = folder.name
+        if folder.resolve() == (SOURCE / skill).resolve() and not folder.is_symlink():
+            raise Refused(f"{folder} is the source itself")
+        if not args.dry_run:
+            recover(folder)
+        exists = os.path.lexists(folder)
+        if not exists and args.uninstall:
+            continue
+        if exists and not args.uninstall and not folder.is_symlink() and record(folder) == hashes(SOURCE / skill) \
+                == hashes(folder):
+            print(f"current   {folder}")
+            continue
+        if not args.force and not replaceable(folder, skill):
+            why = "is a link" if folder.is_symlink() else state(folder, skill)[1]
+            raise Refused(f"will not {verb} {folder}: {why}. Look at it first, then use --force. Nothing was changed")
+        todo.append((folder, "replace" if exists and not args.uninstall else verb))
+    for folder, what in todo:
+        if not args.dry_run:
+            uninstall(folder, args.force) if args.uninstall else install(folder, folder.name)
+        print(f"{'would ' if args.dry_run else ''}{what} {folder}")
+    return 0
+
+
+def main(argv=None):
+    for s in (sys.stdout, sys.stderr):
+        s.reconfigure(encoding="utf-8", errors="replace")
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    def names(known):
+        def parse(text):
+            out = [x.strip() for x in text.split(",") if x.strip()]
+            if not out or set(out) - set(known):
+                raise argparse.ArgumentTypeError(f"choose from {', '.join(known)}")
+            return out
+        return parse
+    p.add_argument("--harness", type=names(INSTALL_TO), help=f"one or more of {','.join(INSTALL_TO)}")
+    p.add_argument("--skill", type=names(SKILLS), default=list(SKILLS), help="default: both")
+    p.add_argument("--scope", choices=("user", "project"), default="user")
+    p.add_argument("--dir", type=Path, help="the project, for --scope project or --check")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="list every copy; exit 1 unless all are current")
+    mode.add_argument("--uninstall", action="store_true", help="remove what this script installed")
+    p.add_argument("--dry-run", action="store_true", help="say what would happen, and change nothing")
+    p.add_argument("--force", action="store_true", help="also replace or remove copies that are not ours or were edited")
+    args = p.parse_args(argv)
+    if args.dir and not args.dir.is_dir():
+        p.error("--dir is not a directory")
+    if args.check:
+        return check(args.harness or list(INSTALL_TO), Path.home(), (args.dir or Path.cwd()).resolve())
+    if not args.harness:
+        p.error("--harness is required")
+    if (args.scope == "project") != bool(args.dir):
+        p.error("--scope project and --dir go together")
+    try:
+        return change(args, args.dir.resolve() if args.dir else Path.home())
+    except (Refused, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

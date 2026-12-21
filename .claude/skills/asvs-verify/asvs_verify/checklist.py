@@ -15,6 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import evidence as ev
+from . import hostos
 from .dataset import LEVELS
 from .errors import AsvsError
 from .gitstate import SHA, git_state
@@ -100,7 +101,7 @@ def write_atomic(path, text, mode=None):
                 fh.flush()
                 os.fsync(fh.fileno())
             os.chmod(tmp, 0o644 if mode is None else mode)
-            os.replace(tmp, path)
+            hostos.replace(tmp, path)
         except BaseException:
             with contextlib.suppress(OSError):
                 os.unlink(tmp)
@@ -128,29 +129,16 @@ def write_new(path, text, force=False):
 @contextlib.contextmanager
 def locked(path):
     """Hold an exclusive lock on the checklist across a read-modify-rename."""
-    try:
-        import fcntl
-    except ImportError:
-        raise AsvsError("`asvs set` needs POSIX file locking (use WSL on Windows)") from None
     real = os.path.realpath(path)
-    while True:
-        try:
-            fh = open(real, "rb")
-        except OSError as e:
-            raise AsvsError(f"cannot read checklist {one_line(path)}: {e.strerror}") from None
-        try:
-            fcntl.flock(fh, fcntl.LOCK_EX)
-            held = os.fstat(fh.fileno())
-            try:
-                now = os.stat(real)
-            except FileNotFoundError:
-                continue
-            if (held.st_ino, held.st_dev) != (now.st_ino, now.st_dev):
-                continue                     # replaced while we waited; lock the new file
-            yield real, fh.read(), stat.S_IMODE(held.st_mode)
-            return
-        finally:
-            fh.close()
+    try:
+        if not os.path.isfile(real):
+            raise FileNotFoundError(2, "No such file or directory")
+        with hostos.exclusive(real):
+            with open(real, "rb") as fh:
+                raw, mode = fh.read(), stat.S_IMODE(os.fstat(fh.fileno()).st_mode)
+            yield real, raw, mode
+    except OSError as e:
+        raise AsvsError(f"cannot update checklist {one_line(path)}: {e.strerror}") from None
 
 
 # --- evaluation ----------------------------------------------------------

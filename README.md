@@ -20,17 +20,15 @@ The first standard is **OWASP ASVS 5.0** (Application Security Verification Stan
 ## Install
 
 You need [`uv`](https://docs.astral.sh/uv/), and Claude Code if you want the skill.
-The first run downloads the pinned build backend from PyPI, so it needs network
-access. Later runs work offline.
+The command uses only the Python standard library, so it works offline. uv downloads
+Python itself if you do not have version 3.10 or later.
 
 **In this repository** there is nothing to install. Claude Code finds the skill here,
-and `uvx` runs the command:
+and uv runs the command from source:
 
 ```bash
-uvx --refresh-package asvs-verify --from .claude/skills/asvs-verify asvs --version
+uv run --script .claude/skills/asvs-verify/asvs.py --version
 ```
-
-Without `--refresh-package`, uv may keep running an older copy after an update.
 
 **In all your projects**, copy or symlink the skill, then restart Claude Code. The
 skill directory is self-contained.
@@ -41,7 +39,8 @@ ln -s "$(pwd)/.claude/skills/asvs-verify" ~/.claude/skills/asvs-verify
 ```
 
 To have a bare `asvs` on your PATH, run
-`uv tool install --from .claude/skills/asvs-verify asvs-verify`. That is a copy: after
+`uv tool install --from .claude/skills/asvs-verify asvs-verify`. This downloads the
+pinned build backend from PyPI, so it needs network access. It is also a copy: after
 updating this repository, run it again with `--reinstall`.
 
 ## Quick start
@@ -50,7 +49,7 @@ This example uses this repository as the target. Run it from the repository root
 
 <!-- test: quickstart -->
 ```bash
-asvs() { uvx --refresh-package asvs-verify --from .claude/skills/asvs-verify asvs "$@"; }
+asvs() { uv run --script .claude/skills/asvs-verify/asvs.py "$@"; }
 asvs scaffold --level L2 --chapter V6,V7,V8 --target "my-api" \
   --assessor "Your name" --target-dir . --out /tmp/asvs.json
 asvs report --checklist /tmp/asvs.json

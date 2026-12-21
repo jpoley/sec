@@ -34,11 +34,12 @@ and stop. `SKILL` is the absolute path of the directory holding this file.
 
 ```bash
 SKILL="/absolute/path/to/asvs-verify"
-uvx --refresh-package asvs-verify --from "$SKILL" asvs --version
+uv run --script "$SKILL/asvs.py" --version
 ```
 
-Below, `asvs` stands for that command up to and including `asvs`. The
-`--refresh-package` flag matters: without it uv can run an outdated engine. Do not
+Below, `asvs` stands for that command up to and including `asvs.py"`. It runs the
+engine from source, so it is never outdated. Keep `--script`: without it uv would load
+the target repository's own Python project. Do not
 install anything on the engineer's machine. If they already have `asvs` on their PATH, use it only
 when its `--version` output matches the command above.
 

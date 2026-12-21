@@ -33,10 +33,13 @@ python3 scripts/sync_docs.py
 
 ## Build and network use
 
-The engine has no runtime dependencies. The build backend is pinned in
+The engine has no runtime dependencies, and `asvs.py` runs it without a build. Do not
+document `uvx --from <directory>` instead: recent uv versions keep running the copy
+they built first, even with `--refresh-package` or `--reinstall-package`.
+
+A build is only needed for `uv tool install` and the tests. The build backend is pinned in
 `pyproject.toml`, its hashes are in `build-constraints.txt`, and test tools are locked
-in `uv.lock`. The first `uvx` run downloads the build backend from PyPI; later runs
-work offline from uv's cache.
+in `uv.lock`. The first build downloads the backend from PyPI.
 
 ## Versioning
 

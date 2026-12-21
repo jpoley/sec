@@ -72,7 +72,7 @@ Located at `.claude/skills/asvs-verify/`. It:
 
 Quick check that it works (requires [`uv`](https://docs.astral.sh/uv/)):
 ```bash
-uvx --from .claude/skills/asvs-verify asvs stats --level L2
+uv run --script .claude/skills/asvs-verify/asvs.py stats --level L2
 uv run --with pytest pytest .claude/skills/asvs-verify/tests   # test the engine
 ```
 

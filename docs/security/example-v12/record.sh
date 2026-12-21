@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 repo=$(git rev-parse --show-toplevel)
-asvs() { uvx -q --refresh-package asvs-verify --from "$repo/.claude/skills/asvs-verify" asvs "$@"; }
+asvs() { uv run -q --script "$repo/.claude/skills/asvs-verify/asvs.py" "$@"; }
 version() { grep -oE "^$1 [0-9.]+" raw/versions.txt | grep -oE '[0-9.]+$'; }
 when=$(date -u -r raw/handshake.txt +%Y-%m-%dT%H:%M:%SZ)
 common=(--checklist checklist.json --kind command --collected-at "$when")

@@ -36,7 +36,8 @@ Checklists created before this version are not accepted. Create a new one with
 - Conformance is PASS / (total - N/A) (#20).
 - Mechanisms are assigned per section and requirement (#32).
 - The skill directory is self-contained (#33) and its name is `asvs-verify` (#41).
-- The skill no longer installs a global tool, and `uvx` picks up source changes (#35).
+- The skill no longer installs a global tool, and runs the engine from source, so it is never
+  outdated (#35).
 - The build backend is pinned and test tools are locked. Python 3.10 or later is
   required (#40).
 - The README sample (#38) and the worked example (#39) come from real runs.

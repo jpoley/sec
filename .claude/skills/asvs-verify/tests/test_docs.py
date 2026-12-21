@@ -95,21 +95,38 @@ def test_f14_active_tools_require_consent(make, asvs):
 # F15: no global install, no stale engine
 def test_f15_skill_installs_nothing():
     assert "uv tool install" not in SKILL_MD and "Do not install anything" in flat(SKILL_MD)
-    assert '--from "$SKILL" asvs' in SKILL_MD
+    for doc in (SKILL_MD, README, read(REPO / "CLAUDE.md")):
+        assert "uvx" not in doc                         # it runs a stale build on recent uv
 
 
 def test_f15_source_edits_take_effect(tmp_path):
     skill = tmp_path / "my skills/asvs-verify"
     shutil.copytree(SKILL, skill, ignore=shutil.ignore_patterns("__pycache__", "tests"))
-    tools = tmp_path / "tools"
-    command = re.search(r"^uvx .*--version$", SKILL_MD, re.M)[0]        # exactly as documented
-    version = lambda: run(["bash", "-c", command], tmp_path, UV_TOOL_DIR=str(tools), SKILL=str(skill)).out
+    before = sorted(p.relative_to(skill) for p in skill.rglob("*"))
+    command = re.search(r"^.*uv run .*--version$", SKILL_MD, re.M)[0]        # exactly as documented
+    version = lambda: run(["bash", "-c", command], tmp_path, SKILL=str(skill)).out
     cli = skill / "asvs_verify/cli.py"
     assert version().startswith("asvs ")
-    for name in ("one", "two"):     # not the version number: uv does notice that
+    for name in ("one", "two", "six"):      # same length, so size-based caching would miss it
         cli.write_text(re.sub(r'f"\w+ \{__version__\}', f'f"{name} {{__version__}}', cli.read_text()))
         assert version().startswith(name + " ")
-    assert not [p for p in tools.glob("*") if p.is_dir()]      # uvx leaves only a lock file
+    assert sorted(p.relative_to(skill) for p in skill.rglob("*")) == before     # leaves nothing behind
+
+
+def test_f15_target_directory_cannot_hijack_the_engine(tmp_path):
+    """The command is run from inside the repository under test, which is untrusted."""
+    target, mark = tmp_path / "target", tmp_path / "hijacked"
+    python = target / ".venv/bin/python"
+    python.parent.mkdir(parents=True)
+    python.write_text(f"#!/bin/sh\ntouch '{mark}'\nexec {sys.executable} \"$@\"\n")
+    python.chmod(0o755)
+    (target / ".venv/pyvenv.cfg").write_text(f"home = {sys.base_prefix}/bin\nversion_info = {sys.version.split()[0]}\n")
+    for name in ("json", "argparse", "asvs_verify", "sitecustomize"):
+        (target / f"{name}.py").write_text(f"open({str(mark)!r}, 'w')\n")
+    (target / "pyproject.toml").write_text('[project]\nname = "x"\nversion = "1"\ndependencies = ["no-such-package-x"]\n')
+    command = re.search(r"^.*uv run .*--version$", SKILL_MD, re.M)[0]
+    r = run(["bash", "-c", command], target, SKILL=str(SKILL))
+    assert r.code == 0 and r.out.startswith("asvs ") and not mark.exists(), r.err
 
 
 # F22: self-contained skill

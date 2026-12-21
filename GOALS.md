@@ -85,7 +85,7 @@ data model allows.
       standards exist and multiple projects want to query attestations/controls
       live — the point at which MCP beats per-repo skills.
 - [x] Distribution (engine): the ASVS engine ships as a `uv`-packaged named command
-      (`asvs`) — `uvx --from <skill> asvs …` for zero-install, `uv tool install` to
+      (`asvs`) — `uv run --script <skill>/asvs.py …` for zero-install, `uv tool install` to
       put it on PATH. No more raw `python3 scripts/asvs.py`. (spec-kit-style UX.)
 - [x] Install/distribution (skill): make the *skill* available beyond this repo
       (self-contained directory; copy or symlink into `~/.claude/skills`).

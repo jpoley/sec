@@ -34,11 +34,11 @@ and stop. `SKILL` is the absolute path of the directory holding this file.
 
 ```bash
 SKILL="/absolute/path/to/asvs-verify"
-uvx --reinstall-package asvs-verify --from "$SKILL" asvs --version
+uvx --refresh-package asvs-verify --from "$SKILL" asvs --version
 ```
 
 Below, `asvs` stands for that command up to and including `asvs`. The
-`--reinstall-package` flag matters: without it uv can run an outdated engine. Do not
+`--refresh-package` flag matters: without it uv can run an outdated engine. Do not
 install anything on the engineer's machine. If they already have `asvs` on their PATH, use it only
 when its `--version` output matches the command above.
 

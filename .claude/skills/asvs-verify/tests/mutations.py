@@ -49,7 +49,7 @@ M = {
             ("README.md", "L2 has 253", "L2 has 254")],
     "f14": [(S + "SKILL.md", "**Ask before running any scanner.**", "**Run the scanner.**"),
             (P + "data/tool-map.json", '"testssl.sh": {\n   "consent_required": true', '"testssl.sh": {\n   "consent_required": false')],
-    "f15": [(S + "SKILL.md", "uvx --reinstall-package asvs-verify", "uvx"),
+    "f15": [(S + "SKILL.md", "uvx --refresh-package asvs-verify", "uvx"),
             (S + "SKILL.md", "Do not\ninstall anything", "Run `uv tool install`")],
     "f16": [(P + "__init__.py", '__version__ = "0.2.0"', '__version__ = "5.0.0"'),
             (P + "cli.py", 'p.add_argument("--version", action=_Version)', "")],

@@ -27,10 +27,10 @@ access. Later runs work offline.
 and `uvx` runs the command:
 
 ```bash
-uvx --reinstall-package asvs-verify --from .claude/skills/asvs-verify asvs --version
+uvx --refresh-package asvs-verify --from .claude/skills/asvs-verify asvs --version
 ```
 
-Without `--reinstall-package`, uv may keep running an older copy after an update.
+Without `--refresh-package`, uv may keep running an older copy after an update.
 
 **In all your projects**, copy or symlink the skill, then restart Claude Code. The
 skill directory is self-contained.
@@ -50,7 +50,7 @@ This example uses this repository as the target. Run it from the repository root
 
 <!-- test: quickstart -->
 ```bash
-asvs() { uvx --reinstall-package asvs-verify --from .claude/skills/asvs-verify asvs "$@"; }
+asvs() { uvx --refresh-package asvs-verify --from .claude/skills/asvs-verify asvs "$@"; }
 asvs scaffold --level L2 --chapter V6,V7,V8 --target "my-api" \
   --assessor "Your name" --target-dir . --out /tmp/asvs.json
 asvs report --checklist /tmp/asvs.json

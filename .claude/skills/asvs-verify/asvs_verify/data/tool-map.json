@@ -1,20 +1,284 @@
 {
-  "_comment": "Maps each ASVS 5.0 chapter to the primary verification MECHANISM and the deterministic tools (from ../../../types.md) that can PRODUCE evidence for it. mechanism=tool means a scanner output is the proof; mechanism=inspection means LLM/human review of code/design; mechanism=hybrid means run the tool AND reason about what it cannot reach (business logic, authz intent). Prefer tool evidence wherever a mapping exists — that is what makes the verdict provable rather than an opinion.",
-  "V1":  {"name": "Encoding and Sanitization",        "mechanism": "hybrid",      "tools": ["SAST (semgrep, codeql)", "DAST"]},
-  "V2":  {"name": "Validation and Business Logic",    "mechanism": "hybrid",      "tools": ["SAST", "DAST", "fuzz testing"]},
-  "V3":  {"name": "Web Frontend Security",            "mechanism": "tool",        "tools": ["HTTP security header scan (observatory)", "DAST"]},
-  "V4":  {"name": "API and Web Service",              "mechanism": "hybrid",      "tools": ["API security scanning", "DAST"]},
-  "V5":  {"name": "File Handling",                    "mechanism": "hybrid",      "tools": ["SAST", "DAST", "malware scanning (clamav)"]},
-  "V6":  {"name": "Authentication",                   "mechanism": "inspection",  "tools": ["DAST", "config review"]},
-  "V7":  {"name": "Session Management",               "mechanism": "hybrid",      "tools": ["DAST", "SAST"]},
-  "V8":  {"name": "Authorization",                    "mechanism": "inspection",  "tools": ["DAST (IDOR/BOLA)", "manual review"]},
-  "V9":  {"name": "Self-contained Tokens",            "mechanism": "hybrid",      "tools": ["SAST", "manual JWT review"]},
-  "V10": {"name": "OAuth and OIDC",                   "mechanism": "inspection",  "tools": ["config review", "manual flow review"]},
-  "V11": {"name": "Cryptography",                     "mechanism": "hybrid",      "tools": ["SAST (weak-crypto rules)", "secret scanning (gitleaks)"]},
-  "V12": {"name": "Secure Communication",            "mechanism": "tool",        "tools": ["TLS scanning (testssl.sh)", "HTTP header scan"]},
-  "V13": {"name": "Configuration",                    "mechanism": "tool",        "tools": ["IaC scanning (checkov)", "CSPM (prowler)", "secret scanning", "container image scanning (trivy)"]},
-  "V14": {"name": "Data Protection",                  "mechanism": "hybrid",      "tools": ["PII scanning (presidio)", "manual review"]},
-  "V15": {"name": "Secure Coding and Architecture",   "mechanism": "tool",        "tools": ["SCA / dependency-check", "SBOM (cyclonedx)", "SAST", "secret scanning"]},
-  "V16": {"name": "Security Logging and Error Handling", "mechanism": "inspection", "tools": ["SAST (log-injection, sensitive-data-in-logs)", "manual review"]},
-  "V17": {"name": "WebRTC",                           "mechanism": "inspection",  "tools": ["DAST", "manual review"]}
+ "_comment": "Requirement -> verification mechanism and tools. Most specific entry wins: requirements, then sections, then chapters. Sections named '... Documentation' are always inspection. 'tool' means the scanner output alone settles the requirement and needs a rationale. consent_required marks tools that send traffic to a target or cloud account: ask before each run. Tool names match the 'Concrete tool' column of references/types.md.",
+ "tools": {
+  "Semgrep": {
+   "consent_required": false,
+   "type": "SAST"
+  },
+  "Gitleaks": {
+   "consent_required": false,
+   "type": "Secret scanning"
+  },
+  "Presidio": {
+   "consent_required": false,
+   "type": "PII scanning"
+  },
+  "OWASP Dependency-Check": {
+   "consent_required": false,
+   "type": "SCA"
+  },
+  "CycloneDX cdxgen": {
+   "consent_required": false,
+   "type": "SBOM generation"
+  },
+  "Trivy": {
+   "consent_required": false,
+   "type": "Container image scanning"
+  },
+  "Checkov": {
+   "consent_required": false,
+   "type": "IaC scanning"
+  },
+  "ClamAV": {
+   "consent_required": false,
+   "type": "Malware scanning"
+  },
+  "libFuzzer": {
+   "consent_required": false,
+   "type": "Fuzz testing"
+  },
+  "ZAP": {
+   "consent_required": true,
+   "type": "DAST"
+  },
+  "Schemathesis": {
+   "consent_required": true,
+   "type": "API security scanning"
+  },
+  "testssl.sh": {
+   "consent_required": true,
+   "type": "TLS scanning"
+  },
+  "MDN HTTP Observatory": {
+   "consent_required": true,
+   "type": "HTTP security header scanning"
+  },
+  "Prowler": {
+   "consent_required": true,
+   "type": "CSPM"
+  },
+  "Nuclei": {
+   "consent_required": true,
+   "type": "Attack surface scanning"
+  }
+ },
+ "chapters": {
+  "V1": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ZAP"
+   ]
+  },
+  "V2": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ZAP",
+    "libFuzzer"
+   ]
+  },
+  "V3": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ZAP"
+   ]
+  },
+  "V4": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Schemathesis",
+    "ZAP"
+   ]
+  },
+  "V5": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ZAP"
+   ]
+  },
+  "V6": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V7": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ZAP"
+   ]
+  },
+  "V8": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V9": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep"
+   ]
+  },
+  "V10": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V11": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "Gitleaks"
+   ]
+  },
+  "V12": {
+   "mechanism": "hybrid",
+   "tools": [
+    "testssl.sh"
+   ]
+  },
+  "V13": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Checkov",
+    "Prowler",
+    "Trivy"
+   ]
+  },
+  "V14": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Presidio"
+   ]
+  },
+  "V15": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep"
+   ]
+  },
+  "V16": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V17": {
+   "mechanism": "inspection",
+   "tools": []
+  }
+ },
+ "sections": {
+  "V3.3": {
+   "mechanism": "inspection",
+   "tools": [
+    "ZAP"
+   ]
+  },
+  "V3.4": {
+   "mechanism": "hybrid",
+   "tools": [
+    "MDN HTTP Observatory",
+    "ZAP"
+   ]
+  },
+  "V3.5": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V5.2": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Semgrep",
+    "ClamAV"
+   ]
+  },
+  "V12.1": {
+   "mechanism": "hybrid",
+   "tools": [
+    "testssl.sh"
+   ]
+  },
+  "V12.3": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Checkov"
+   ]
+  },
+  "V13.3": {
+   "mechanism": "inspection",
+   "tools": [
+    "Gitleaks"
+   ]
+  },
+  "V13.4": {
+   "mechanism": "hybrid",
+   "tools": [
+    "Trivy",
+    "Nuclei"
+   ]
+  },
+  "V15.2": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V15.3": {
+   "mechanism": "inspection",
+   "tools": [
+    "Semgrep"
+   ]
+  },
+  "V15.4": {
+   "mechanism": "inspection",
+   "tools": []
+  }
+ },
+ "requirements": {
+  "V3.4.1": {
+   "mechanism": "tool",
+   "tools": [
+    "MDN HTTP Observatory",
+    "ZAP"
+   ],
+   "rationale": "The header value on each response settles it; scan every route."
+  },
+  "V3.4.4": {
+   "mechanism": "tool",
+   "tools": [
+    "MDN HTTP Observatory",
+    "ZAP"
+   ],
+   "rationale": "The header value on each response settles it; scan every route."
+  },
+  "V12.1.1": {
+   "mechanism": "tool",
+   "tools": [
+    "testssl.sh"
+   ],
+   "rationale": "Offered protocol versions and their preference are observable in the handshake."
+  },
+  "V12.1.2": {
+   "mechanism": "tool",
+   "tools": [
+    "testssl.sh"
+   ],
+   "rationale": "Offered cipher suites and their order are observable in the handshake."
+  },
+  "V12.1.3": {
+   "mechanism": "inspection",
+   "tools": []
+  },
+  "V15.2.1": {
+   "mechanism": "hybrid",
+   "tools": [
+    "OWASP Dependency-Check",
+    "CycloneDX cdxgen",
+    "Trivy"
+   ]
+  },
+  "V15.2.4": {
+   "mechanism": "hybrid",
+   "tools": [
+    "CycloneDX cdxgen"
+   ]
+  }
+ }
 }

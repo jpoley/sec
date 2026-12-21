@@ -1,0 +1,9 @@
+{
+  "standard": "OWASP ASVS",
+  "version": "5.0.0",
+  "url": "https://raw.githubusercontent.com/OWASP/ASVS/5cf9b032440be53ce345ab3c130fda46ba1ce7a2/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json",
+  "commit": "5cf9b032440be53ce345ab3c130fda46ba1ce7a2",
+  "sha256": "bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35",
+  "fetched_at": "2026-12-21T00:00:00Z",
+  "license": "CC BY-SA 4.0"
+}

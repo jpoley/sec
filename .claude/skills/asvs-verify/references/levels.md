@@ -1,48 +1,47 @@
-# ASVS 5.0 Level Model (authoritative, derived from the dataset)
+# ASVS 5.0 levels and verification mechanisms
 
-OWASP ASVS 5.0.0 contains **345 requirements** across **17 chapters (V1–V17)**.
+Each requirement has one minimum level. Levels are cumulative: L2 includes all
+of L1, and L3 includes everything. This differs from ASVS 4.0.3, which had other
+numbering and separate per-level columns, so do not carry 4.0.3 IDs over.
 
-Each requirement carries a single field `L` = the **minimum level at which it
-applies**. Levels are **cumulative** — a higher level is a strict superset:
+Run `asvs stats --level L1` (or L2, L3) for the exact counts.
 
-| Target | Includes | Count | Intended for |
-|--------|----------|-------|--------------|
-| **L1** | `L == 1` | **70**  | Baseline for *all* applications; verifiable largely by testing without source access. |
-| **L2** | `L <= 2` | **253** | Applications handling sensitive data (most business apps). The recommended default target. |
-| **L3** | `L <= 3` | **345** | High-value / high-assurance apps (payments, health, critical infra) needing defense-in-depth. |
+## Choosing a level
 
-> ⚠️ This is a **change from ASVS 4.0.3**, which used 14 chapters and separate
-> per-level boolean columns. Do not carry 4.0.3 numbering or leveling into 5.0
-> work. Always derive scope from the `asvs` command, never from memory.
+- **L1**: a first baseline for any application.
+- **L2**: the default, for applications that handle sensitive data.
+- **L3**: high-value or high-assurance applications (payments, health, critical
+  infrastructure), or when a contract requires it.
 
-## Chapters
+## How each chapter is verified
 
-| Code | Chapter | Primary verification mechanism |
-|------|---------|--------------------------------|
-| V1  | Encoding and Sanitization | hybrid (SAST + DAST) |
-| V2  | Validation and Business Logic | hybrid |
-| V3  | Web Frontend Security | tool (header scan, DAST) |
-| V4  | API and Web Service | hybrid |
-| V5  | File Handling | hybrid |
-| V6  | Authentication | inspection |
-| V7  | Session Management | hybrid |
-| V8  | Authorization | inspection (business logic) |
-| V9  | Self-contained Tokens (JWT) | hybrid |
-| V10 | OAuth and OIDC | inspection |
-| V11 | Cryptography | hybrid |
-| V12 | Secure Communication (TLS) | **tool** (testssl.sh) |
-| V13 | Configuration | **tool** (checkov, prowler, trivy) |
-| V14 | Data Protection | hybrid |
-| V15 | Secure Coding and Architecture | **tool** (SCA, SBOM, SAST) |
-| V16 | Security Logging and Error Handling | inspection |
-| V17 | WebRTC | inspection |
+- **tool**: the scanner output alone settles the requirement.
+- **hybrid**: a tool helps, but someone must also reason about what it cannot see.
+- **inspection**: read the code, configuration or design.
 
-See `tool-map.json` for the machine-readable chapter→mechanism→tools mapping,
-and `../../../types.md` for the full tool catalogue.
+The most specific entry wins: requirement, then section, then chapter. This table
+is generated from `asvs_verify/data/tool-map.json`.
 
-## Choosing a target level
+<!-- generated: mechanisms -->
+| Chapter | Name | Mechanism | Section and requirement overrides |
+|---|---|---|---|
+| V1 | Encoding and Sanitization | hybrid | none |
+| V2 | Validation and Business Logic | hybrid | inspection: V2.1 |
+| V3 | Web Frontend Security | hybrid | inspection: V3.1, V3.3, V3.5; tool: V3.4.1, V3.4.4 |
+| V4 | API and Web Service | hybrid | none |
+| V5 | File Handling | hybrid | inspection: V5.1 |
+| V6 | Authentication | inspection | none |
+| V7 | Session Management | hybrid | inspection: V7.1 |
+| V8 | Authorization | inspection | none |
+| V9 | Self-contained Tokens | hybrid | none |
+| V10 | OAuth and OIDC | inspection | none |
+| V11 | Cryptography | hybrid | inspection: V11.1 |
+| V12 | Secure Communication | hybrid | tool: V12.1.1, V12.1.2; inspection: V12.1.3 |
+| V13 | Configuration | hybrid | inspection: V13.1, V13.3 |
+| V14 | Data Protection | hybrid | inspection: V14.1 |
+| V15 | Secure Coding and Architecture | hybrid | inspection: V15.1, V15.2, V15.3, V15.4 |
+| V16 | Security Logging and Error Handling | inspection | none |
+| V17 | WebRTC | inspection | none |
+<!-- /generated -->
 
-- Default to **L2** unless the engineer states otherwise.
-- Use **L1** for a fast baseline or when only black-box access is available.
-- Use **L3** only when the app's risk profile (regulated data, safety, money)
-  justifies the cost, or when a customer/contract mandates it.
+Tool details are in `references/types.md`.

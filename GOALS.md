@@ -11,10 +11,26 @@ per requirement, each backed by concrete evidence (`file:line`, config, scan out
 test result), with an honest NEEDS-EVIDENCE state and a concrete remediation for
 every gap.
 
-## Priority #1 — OWASP ASVS (shipped, iterating)
+## Priority #1 — OWASP ASVS (hardening)
 
 The Application Security Verification Standard is the flagship because it is the
 best practical, level-based, requirement-by-requirement AppSec bar.
+
+**Hardening comes first.** A review on 2026-12-21 found that the engine certified
+forged and unevidenced checklists. The work is tracked in
+[#46](https://github.com/jpoley/sec/issues/46). Priorities #2 to #4 wait until these P0
+issues are closed:
+<!-- p0 -->
+[#14](https://github.com/jpoley/sec/issues/14),
+[#15](https://github.com/jpoley/sec/issues/15),
+[#16](https://github.com/jpoley/sec/issues/16),
+[#17](https://github.com/jpoley/sec/issues/17),
+[#18](https://github.com/jpoley/sec/issues/18),
+[#19](https://github.com/jpoley/sec/issues/19),
+[#22](https://github.com/jpoley/sec/issues/22),
+[#23](https://github.com/jpoley/sec/issues/23).
+<!-- /p0 -->
+Any shared "attest against standard X" engine is extracted only after that.
 
 **Done**
 - [x] `asvs-verify` skill against authoritative **ASVS 5.0.0** data (345 reqs / 17
@@ -33,7 +49,7 @@ best practical, level-based, requirement-by-requirement AppSec bar.
 - [ ] ASVS → CWE and ASVS → tool mappings from the OWASP `mappings/` directory, so
       each finding links to root-cause taxonomy and detection tooling.
 - [x] A worked example attestation with real tool evidence in `docs/security/`
-      (`example-asvs-attestation-v12-L1.md` — V12 via live openssl/curl).
+      (`example-asvs-attestation-v12-L1.md` — V12 against a local TLS server).
 - [ ] Diff mode: re-attest only what changed since the last commit-under-test.
 
 ## Priority #2 — Make evidence collection turnkey
@@ -71,8 +87,8 @@ data model allows.
 - [x] Distribution (engine): the ASVS engine ships as a `uv`-packaged named command
       (`asvs`) — `uvx --from <skill> asvs …` for zero-install, `uv tool install` to
       put it on PATH. No more raw `python3 scripts/asvs.py`. (spec-kit-style UX.)
-- [ ] Install/distribution (skill): make the *skill* available beyond this repo
-      (global `~/.claude/skills` install or a small `install.sh`).
+- [x] Install/distribution (skill): make the *skill* available beyond this repo
+      (self-contained directory; copy or symlink into `~/.claude/skills`).
 
 ## Guardrails (apply to everything above)
 

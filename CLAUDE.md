@@ -20,7 +20,7 @@ what to fix. See `.claude/skills/asvs-verify/`. Everything else in the roadmap
 | Path | What it is |
 |------|-----------|
 | `standards.md` | Curated catalogue of ~80 security & compliance **standards** (NIST, ISO, PCI, OWASP, SLSA, regional/regulatory…), each with benefit + canonical URL. The "what good looks like" reference. |
-| `types.md` | Curated catalogue of security **tooling categories** (SAST, SCA, SBOM, DAST, TLS/header/IaC/container/cloud scanning, threat modeling…), each with a concrete open tool + URL. The "how to get evidence" reference. |
+| `types.md` | Curated catalogue of security **tooling categories** (SAST, SCA, SBOM, DAST, TLS/header/IaC/container/cloud scanning, threat modeling…), each with a concrete tool (or "none suitable") + URL. The "how to get evidence" reference. |
 | `.claude/skills/asvs-verify/` | **Flagship skill** — ASVS 5.0 verify & attest engine (see below). |
 | `GOALS.md` | The phased roadmap: what to build next and why. |
 | `docs/` | Reports, ADRs, design notes (see `prj/CLAUDE.md` file-organization table). |
@@ -56,23 +56,24 @@ built this way and is the template for future skills.
 5. **A checker, not an enforcer** — these are developer tools that *check* on
    request. Nothing here auto-executes scanners, gates a build, blocks a commit, or
    forces a workflow. Surface what to verify and how; the developer chooses what to
-   run and when. Suggest commands, don't run them behind the developer's back.
+   run and when. A skill proposes each scanner command and runs it only after the
+   developer approves that command and, for network targets, confirms authorization.
 
 ## The flagship: `asvs-verify`
 
 Located at `.claude/skills/asvs-verify/`. It:
 - derives the applicable ASVS 5.0 requirement set for L1/L2/L3 **deterministically**
-  from the bundled authoritative dataset (the `asvs` command, `asvs_verify/`);
+  from the bundled, hash-pinned dataset (the `asvs` command, `asvs_verify/`);
 - assigns each requirement a mechanism (tool / inspection / hybrid) via
-  `asvs_verify/data/tool-map.json`, preferring scanner evidence where it exists;
+  `asvs_verify/data/tool-map.json`, per requirement, section or chapter;
 - produces an attestation with a PASS / FAIL / N/A / **NEEDS-EVIDENCE** verdict and
-  evidence per requirement, integrity-checked (no evidence-free PASS, no
-  remediation-free FAIL);
+  evidence per requirement; `asvs report` treats the checklist as untrusted input;
 - generates concrete remediations for gaps.
 
 Quick check that it works (requires [`uv`](https://docs.astral.sh/uv/)):
 ```bash
 uvx --from .claude/skills/asvs-verify asvs stats --level L2
+uv run --with pytest pytest .claude/skills/asvs-verify/tests   # test the engine
 ```
 
 It auto-activates when an engineer asks to assess/verify/attest/audit an app
@@ -80,8 +81,10 @@ against ASVS or application-security requirements.
 
 ## Working conventions
 - Keep `standards.md` / `types.md` in their table format; add rows, don't restructure.
+  Then run `python3 .claude/skills/asvs-verify/scripts/sync_docs.py`.
 - New skills go under `.claude/skills/<name>/` with the same layout as `asvs-verify`
-  (SKILL.md + `references/` + `scripts/` + `templates/`). Use the `skill-builder`
+  (SKILL.md + `references/` + `scripts/` + `tests/`), and must work when only their
+  own directory is copied. Use the `skill-builder`
   skill for frontmatter.
 - Product docs (reports, ADRs) live in `docs/`, not next to tool config — see the
   parent `prj/CLAUDE.md`.

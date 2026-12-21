@@ -56,7 +56,7 @@ def wheel(tmp_path_factory):
 def python(wheel, tmp_path_factory):
     venv = tmp_path_factory.mktemp("venv") / "v"
     subprocess.run(["uv", "venv", "-q", "--python", sys.executable, str(venv)], check=True)
-    py = venv / "bin" / "python"
+    py = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     subprocess.run(["uv", "pip", "install", "-q", "--offline", "--no-deps", "--python", str(py), str(wheel)],
                    check=True)
     return py

@@ -3,7 +3,7 @@ name: zta tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]     # ci/**: check Windows before opening a pull request
   pull_request:
 
 permissions:
@@ -20,6 +20,10 @@ jobs:
         include:
           - os: macos-latest
             python: "3.14"
+          - os: windows-latest
+            python: "3.10"
+          - os: windows-latest
+            python: "3.14"
     defaults:
       run:
         working-directory: .claude/skills/zero-trust-agents
@@ -32,6 +36,6 @@ jobs:
           version: "0.14.0"
           python-version: ${{ matrix.python }}
       - run: uv lock --check
-      - run: uv run --frozen --group dev pytest tests
+      - run: uv run --frozen --group dev pytest tests -q -rs
       - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.14'
         run: uv run --frozen --group dev python tests/mutations.py

@@ -107,7 +107,7 @@ def test_x3_a_file_being_replaced_is_waited_for(make):
 
 
 def test_x3_missing_checklist_is_an_error(tmp_path):
-    cli(*set_args(tmp_path / "none.json"), cwd=tmp_path).fails("No such file")
+    cli(*set_args(tmp_path / "none.json"), cwd=tmp_path).fails("cannot update checklist")
     assert list(tmp_path.iterdir()) == []
 
 

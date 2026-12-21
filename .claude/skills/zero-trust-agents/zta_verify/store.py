@@ -97,10 +97,10 @@ def write(path, text, force=True):
 def locked(path):
     """Hold an exclusive lock for a read-modify-write, so parallel `zta set` calls all land."""
     path = Path(path).resolve()
-    if not path.exists():
-        raise ZtaError(f"cannot read checklist {one_line(path)}: no such file")
     try:
+        hostos.patiently(path.stat)             # before the lock, which may create a file
         with hostos.exclusive(path):
+            hostos.patiently(path.stat)
             yield
     except OSError as e:
         raise ZtaError(f"cannot update checklist {one_line(path)}: {e.strerror}") from None

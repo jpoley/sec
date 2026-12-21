@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run both suites inside WSL: `bash tests/wsl.sh linux|windows` from the checkout.
+# Run a suite inside WSL: `bash tests/wsl.sh linux|windows SKILL [TEST FILE...]` from the checkout.
 # "windows" keeps the checkout and all test data on /mnt/c, the Windows disk.
 set -euo pipefail
 
@@ -18,8 +18,6 @@ cp -r .git .claude .github .gitattributes docs scripts tests .gitignore ./*.md "
 uname -r; stat -f -c 'disk type: %T' "$src"
 git config --global --add safe.directory "*"      # the checkout belongs to another user
 cd "$src"
-fail=0
-for skill in asvs-verify zero-trust-agents; do
-  (cd ".claude/skills/$skill" && uv run --frozen --group dev pytest tests -q -rs --basetemp "$tmp/$skill") || fail=1
-done
-exit $fail
+cd ".claude/skills/$2"
+shift 2
+uv run --frozen --group dev pytest "${@:-tests}" -q -rs --basetemp "$tmp/run"

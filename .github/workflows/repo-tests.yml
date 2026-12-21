@@ -33,7 +33,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        disk: [linux, windows]      # ~/ inside WSL, or /mnt/c
+        disk: [linux, windows]      # ~/ inside WSL, or /mnt/c, which is slow: hence one job per part
+        part:
+          - asvs-verify tests/test_crossplatform.py tests/test_docs.py tests/test_render.py
+          - asvs-verify tests/test_evidence.py
+          - asvs-verify tests/test_provenance.py
+          - asvs-verify tests/test_report.py
+          - zero-trust-agents
     defaults:
       run:
         shell: pwsh
@@ -42,4 +48,4 @@ jobs:
         with:
           persist-credentials: false
       - run: wsl --install -d Ubuntu-24.04 --no-launch
-      - run: wsl -d Ubuntu-24.04 -u root -- bash tests/wsl.sh ${{ matrix.disk }}
+      - run: wsl -d Ubuntu-24.04 -u root -- bash tests/wsl.sh ${{ matrix.disk }} ${{ matrix.part }}

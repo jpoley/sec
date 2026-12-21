@@ -95,6 +95,22 @@ def test_x3_a_killed_holder_does_not_block(make):
     assert start_set(c.path).wait(timeout=30) == 0 and verdict(c.path) == "PASS"
 
 
+def test_x3_a_file_being_replaced_is_waited_for(make):
+    """Imitates a Windows disk seen from WSL, where a replaced file is briefly missing."""
+    c = make()
+    aside = c.path.with_suffix(".aside")
+    c.path.rename(aside)
+    p = start_set(c.path)
+    time.sleep(0.3)
+    aside.rename(c.path)
+    assert p.wait(timeout=30) == 0 and verdict(c.path) == "PASS"
+
+
+def test_x3_missing_checklist_is_an_error(tmp_path):
+    cli(*set_args(tmp_path / "none.json"), cwd=tmp_path).fails("No such file")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_x3_leaves_no_files_beside_the_checklist(make):
     c = make()
     before = sorted(p.name for p in c.path.parent.iterdir())

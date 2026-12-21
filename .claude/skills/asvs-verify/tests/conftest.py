@@ -22,7 +22,7 @@ SKIPS = {
     "test_x3_open_file_on_windows": "only Windows refuses to replace an open file",
     "test_x5_junction": "only Windows has junctions",
     "test_x5_windows_paths": "only Windows gives these names a special meaning",
-    "test_f20_mode_survives": "Windows has no permission bits",
+    "test_f20_mode_survives": "no permission bits on Windows or its disks",
 }
 BASH = shutil.which("bash")         # by path: on Windows the bare name starts WSL
 

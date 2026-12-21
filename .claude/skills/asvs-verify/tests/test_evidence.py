@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from conftest import NOW, fill, only, record
+from conftest import NOW, SKIPS, fill, only, record
 
 
 def sha(text):
@@ -215,6 +215,8 @@ def test_f20_symlink_survives(asvs, make, tmp_path):
 def test_f20_mode_survives(asvs, make):
     c = make()
     c.path.chmod(0o600)
+    if c.path.stat().st_mode & 0o777 != 0o600:
+        pytest.skip(SKIPS["test_f20_mode_survives"])
     assert asvs("set", "V12.1.1", "--checklist", c.path, *GOOD).code == 0
     assert c.path.stat().st_mode & 0o777 == 0o600
 

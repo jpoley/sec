@@ -35,6 +35,19 @@ def replace(tmp, path):
             time.sleep(0.05)
 
 
+def patiently(action, seconds=1.0):
+    """Retry while a file is missing: on a Windows disk seen from WSL, a file being
+    replaced does not exist for a moment."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return action()
+        except FileNotFoundError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
+
+
 @contextlib.contextmanager
 def exclusive(path):
     """Hold an exclusive lock for changing `path`. The system drops it if the process dies."""

@@ -245,3 +245,8 @@ def test_f27_goals_put_hardening_first():
     assert "OWASP ASVS (shipped" not in text and "/issues/46)" in text
     block = re.search(r"Priorities #2 to #4 wait until these P0\nissues are closed:\n<!-- p0 -->\n(.*?)<!-- /p0 -->", text, re.S)[1]
     assert sorted({int(n) for n in re.findall(r"/issues/(\d+)", block)}) == P0
+
+
+def test_f23_wsl_jobs_cover_every_test_file():
+    text = read(REPO / ".github/workflows/repo-tests.yml")
+    assert set(re.findall(r"tests/(test_\w+\.py)", text)) == {p.name for p in (SKILL / "tests").glob("test_*.py")}

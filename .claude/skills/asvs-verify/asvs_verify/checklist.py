@@ -133,10 +133,9 @@ def locked(path):
     """Hold an exclusive lock on the checklist across a read-modify-rename."""
     real = os.path.realpath(path)
     try:
-        if not os.path.isfile(real):
-            raise FileNotFoundError(2, "No such file or directory")
+        hostos.patiently(lambda: os.stat(real))      # before the lock, which may create a file
         with hostos.exclusive(real):
-            with open(real, "rb") as fh:
+            with hostos.patiently(lambda: open(real, "rb")) as fh:
                 raw, mode = fh.read(), stat.S_IMODE(os.fstat(fh.fileno()).st_mode)
             yield real, raw, mode
     except OSError as e:

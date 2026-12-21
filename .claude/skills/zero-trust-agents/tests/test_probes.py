@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from conftest import SKILL, only
+from conftest import SKILL, SKIPS, only
 from zta_verify import catalog as cat
 from zta_verify import probes
 from zta_verify.probe_defs import FLAG_PROBES, PROBES
@@ -83,7 +83,10 @@ def test_i6_scan_is_bounded_and_says_so(tree, tmp_path, monkeypatch):
 @only(hasattr(os, "mkfifo"), "test_i6_named_pipes_are_not_opened")
 def test_i6_named_pipes_are_not_opened(tree):
     t = tree({"a.py": "agent_id\n"})
-    os.mkfifo(t / "pipe.py")                    # opening this would hang
+    try:
+        os.mkfifo(t / "pipe.py")                # opening this would hang
+    except OSError:
+        pytest.skip(SKIPS["test_i6_named_pipes_are_not_opened"])
     assert at(scan(t, "agent_identity")[0]) == [("a.py:1", "code")]
 
 

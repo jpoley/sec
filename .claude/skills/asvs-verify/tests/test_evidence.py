@@ -113,7 +113,7 @@ def test_f6_commands_in_a_checklist_never_run(passing, tmp_path):
 
 def test_f6_artifacts_are_checked(passing, tmp_path):
     raw = tmp_path / "scan.txt"
-    raw.write_text("line one\nTLS 1.1 not offered\n")
+    raw.write_bytes(b"line one\nTLS 1.1 not offered\n")
     rec = record("TLS 1.1 not offered", artifact="scan.txt", sha256=sha(raw.read_text()))
     passing.rows[0]["evidence"] = [rec]
     assert passing.report().code == 0

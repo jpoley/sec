@@ -19,7 +19,7 @@ SKIPS = {
     "test_x6_issue_commands_work_when_pasted": "that shell is not installed here",
     "test_x3_open_file_on_windows": "only Windows refuses to replace an open file",
     "test_x5_junction": "only Windows has junctions",
-    "test_i6_named_pipes_are_not_opened": "Windows has no named pipes in directories",
+    "test_i6_named_pipes_are_not_opened": "no named pipes on Windows or its disks",
     "test_i6_file_names_cannot_forge_output": "Windows does not allow such file names",
 }
 BASH = shutil.which("bash")         # by path: on Windows the bare name starts WSL

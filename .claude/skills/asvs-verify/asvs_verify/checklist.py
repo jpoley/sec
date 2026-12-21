@@ -118,6 +118,8 @@ def write_new(path, text, force=False):
     if force:
         return write_atomic(path, text)      # rename replaces a symlink, not its target
     try:
+        if os.path.lexists(path):            # Windows would create the target of a dangling link
+            raise FileExistsError
         with open(path, "xb") as fh:
             fh.write(data)
     except FileExistsError:

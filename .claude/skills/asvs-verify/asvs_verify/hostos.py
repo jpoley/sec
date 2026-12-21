@@ -106,6 +106,15 @@ def find_program(name, avoid):
     return None
 
 
+def keeps_file_modes(git_dir):
+    """False where every file looks executable, such as a Windows disk seen from WSL.
+
+    git never makes its own HEAD file executable. Asking the disk avoids asking the
+    repository's configuration, which is untrusted.
+    """
+    return not WINDOWS and not os.stat(os.path.join(git_dir, "HEAD")).st_mode & 0o100
+
+
 def is_link(path):
     """True for a symlink or a Windows junction. Python before 3.12 walks into junctions."""
     st = os.lstat(path)

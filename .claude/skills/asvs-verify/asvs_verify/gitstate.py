@@ -32,6 +32,9 @@ def _git(args, env, cwd):
         raise AsvsError("git is not installed; use --commit or --build-digest") from None
     except subprocess.TimeoutExpired:
         raise AsvsError("git timed out reading the target repository") from None
+    if "dubious ownership" in p.stderr:         # common for a Windows checkout opened from WSL
+        raise AsvsError("git will not read this repository because another user owns it; if you trust that "
+                    "user, add it with `git config --global --add safe.directory <path>`")
     if p.returncode != 0:
         raise AsvsError("cannot read git state of the target; use --commit or --build-digest")
     return p.stdout
@@ -68,7 +71,8 @@ def git_state(target_dir):
         (tmp / "HEAD").write_text(head + "\n", newline="\n")
         fmt = "\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n" \
             if len(head) == 64 else "\trepositoryformatversion = 0\n"
-        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt, newline="\n")
+        modes = str(hostos.keeps_file_modes(git_dir)).lower()
+        (tmp / "config").write_text(f"[core]\n\tbare = false\n\tfilemode = {modes}\n" + fmt, newline="\n")
         for shared in Path(git_dir).glob("sharedindex.*"):
             shutil.copy2(shared, tmp / shared.name)
         if (Path(git_dir) / "index").exists():

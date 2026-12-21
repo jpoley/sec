@@ -1,4 +1,5 @@
 """Issues 2 (set, status), 3 (provenance), 4 (render, threats), 5 (integrity), 10 (results, issues)."""
+import html
 import json
 import re
 import subprocess
@@ -116,7 +117,7 @@ def test_i3_scaffold_and_probe_stamp_provenance(make, tree):
     for text in (c("report").ok().out, c("report", "--format", "md").ok().out):
         for want in (head, "uncommitted changes", p["probed_at"][:10], f"zta {__version__}"):
             assert want in text
-        assert str(t.resolve()) in text.replace("&#95;", "_")
+        assert str(t.resolve()) in html.unescape(text)
 
 
 def test_i3_new_commit_is_called_out(make, tree):

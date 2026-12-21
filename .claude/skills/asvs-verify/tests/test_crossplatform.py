@@ -191,10 +191,33 @@ def test_x5_no_git_is_an_error_not_a_guess(repo, tmp_path):
     cli(*read_git_args(repo), cwd=tmp_path, PATH=str(tmp_path)).fails("git is not installed")
 
 
+def test_x5_foreign_owner_is_explained(repo):
+    from asvs_verify.errors import AsvsError
+    from asvs_verify.gitstate import _git
+    env = {**os.environ, "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    with pytest.raises(AsvsError, match="safe.directory"):
+        _git(["rev-parse", "HEAD"], env, repo)
+
+
 def test_x5_link_detection(tmp_path):
     (tmp_path / "real").mkdir()
     (tmp_path / "link").symlink_to(tmp_path / "real", target_is_directory=True)
     assert hostos.is_link(tmp_path / "link") and not hostos.is_link(tmp_path / "real")
+
+
+@pytest.mark.parametrize("disk", ["marks everything executable", "keeps modes"])
+def test_x5_file_modes_count_only_where_they_mean_something(repo, disk):
+    """From WSL, every file on a Windows disk is executable. That is not a local change."""
+    from asvs_verify.gitstate import git_state
+    if WINDOWS:
+        assert not hostos.keeps_file_modes(repo / ".git") and git_state(repo)[1] is False
+        return
+    (repo / "a.py").chmod(0o755)
+    (repo / ".git/HEAD").chmod(0o755 if disk.startswith("marks") else 0o644)
+    if hostos.keeps_file_modes(repo / ".git") == (disk == "keeps modes"):       # not on a disk that ignores chmod
+        assert git_state(repo)[1] is (disk == "keeps modes")
+    (repo / "a.py").write_bytes(b"x = 9\ny = 2\n")
+    assert git_state(repo)[1] is True, "a changed file still counts"
 
 
 @pytest.mark.parametrize("name", ["NUL", "nul.txt", "a/CON", "com1.log", "a.py:secret", "C:x.py", "LPT9", "aux ", "COM\u00b9"])

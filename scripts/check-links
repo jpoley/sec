@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Check the links in Markdown files. Run it by hand; it uses the network.
+
+    scripts/check-links types.md standards.md
+
+Exits 1 if a link is broken. A site that refuses automated requests (401, 403,
+405, 429, 503) is listed as UNVERIFIED, not as working, and does not fail the run.
+"""
+import concurrent.futures
+import re
+import sys
+import urllib.error
+import urllib.request
+
+REFUSED = {401, 403, 405, 429, 503}
+
+
+def check(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (link check)"})
+    error = None
+    for _ in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                return "OK", str(r.status)
+        except urllib.error.HTTPError as e:
+            return ("UNVERIFIED" if e.code in REFUSED else "BROKEN"), str(e.code)
+        except (OSError, ValueError) as e:
+            error = type(e).__name__
+    return "BROKEN", error
+
+
+def main(paths):
+    if not paths:
+        sys.exit("usage: check-links FILE.md ...")
+    urls = {}
+    for p in paths:
+        with open(p, encoding="utf-8") as fh:
+            for n, line in enumerate(fh, 1):
+                for u in re.findall(r"https?://[^\s|)>\"'`]+", line):
+                    urls.setdefault(u, f"{p}:{n}")
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        results = dict(zip(urls, pool.map(check, urls)))
+    for url, (status, detail) in results.items():
+        if status != "OK":
+            print(f"{status} {detail} {urls[url]} {url}")
+    broken = sum(s == "BROKEN" for s, _ in results.values())
+    unverified = sum(s == "UNVERIFIED" for s, _ in results.values())
+    print(f"{len(urls)} links: {len(urls) - broken - unverified} ok, {unverified} unverified, {broken} broken")
+    return 1 if broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

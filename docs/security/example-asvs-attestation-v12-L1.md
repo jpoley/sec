@@ -1,49 +1,81 @@
-# OWASP ASVS 5.0.0 Attestation — V12 Secure Communication (L1)
+# OWASP ASVS 5.0.0 attestation: example-v12 demo server (localhost only)
 
-> **Worked reference example** produced by the `asvs-verify` skill. It shows the
-> full loop: `scaffold` → run a real tool → capture evidence → `report`. Target is
-> a public endpoint (`owasp.org`) chosen only to demonstrate genuine, reproducible
-> evidence — not a production assessment.
+> **CONFIDENTIAL.** This report contains evidence and the location of unfixed gaps.
+>
+> **NON-CONFORMANT**: this is not a statement of conformance.
 
-- **Standard:** OWASP ASVS 5.0.0
-- **Target level:** L1 · **Chapter:** V12 Secure Communication (3 requirements)
-- **Target:** `owasp.org:443` (public demo endpoint)
-- **Assessor:** `asvs-verify` skill (evidence via `openssl`/`curl`)
-- **Result:** **CONFORMANT @ L1** — 3 PASS / 0 FAIL / 0 N/A / 0 NEEDS-EVIDENCE · coverage 100%
+## Result
+
+**NON-CONFORMANT @ L1 - PARTIAL SCOPE (V12: 3/70 L1 requirements)**
+
+| Metric | Value |
+|---|---|
+| Conformance, PASS / (total - N/A) | 2/3 = 66.7% |
+| Coverage, decided / total | 3/3 = 100.0% |
+| PASS / FAIL / N/A / NEEDS-EVIDENCE | 2 / 1 / 0 / 0 |
+
+INCOMPLETE means at least one requirement is unverified. NON-CONFORMANT means
+every requirement was decided and at least one failed.
+
+## Provenance
+
+| Field | Value |
+|---|---|
+| Target | example-v12 demo server (localhost only) |
+| Commit | 0413733fc8701fc36d6b422ec30426a938d5013b |
+| Uncommitted changes | False |
+| Assessor | asvs-verify maintainers |
+| Created | 2026-12-21T21:23:08Z |
+| Engine | 0.2.0 |
+| Dataset sha256 | bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35 |
+
+## Limits of this report
+
+- evidence refs NOT verified against target (pass --target-dir to check them)
+- Checks show that evidence exists and is unaltered, not that the assessor's judgment is right.
+
+## Open items
+
+- Failed: V12.2.2
+- Not verified: none
 
 ## Findings
 
-### V12.1.1 — Secure Communication (L1) — **PASS**
-- **Requirement:** Only the latest recommended TLS versions (TLS 1.2, 1.3) enabled; latest preferred.
-- **Mechanism:** tool (`testssl.sh`; `openssl` used here)
-- **Evidence:**
-  - `openssl s_client -tls1_3` → `New, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384`
-  - `openssl s_client -tls1_2` → `New, TLSv1.2, ECDHE-ECDSA-CHACHA20-POLY1305`
-  - TLS 1.3 negotiated as preferred.
-- **Notes:** PARTIAL PROOF — confirmed TLS 1.2/1.3 enabled and 1.3 preferred.
-  Proving TLS ≤1.1 are *disabled server-side* needs `testssl.sh`; the local
-  `openssl` refusing `-tls1` (`no protocols available`) is a client limitation, not
-  server proof. A rigorous run attaches testssl output. (Illustrates the honest
-  evidence discipline — the verdict states exactly what was and wasn't proven.)
+### V12.1.1 (L1): PASS
 
-### V12.2.1 — Secure Communication (L1) — **PASS**
-- **Requirement:** TLS used for all client↔external HTTP services; no fallback to cleartext.
-- **Evidence:** `curl -sSI http://owasp.org` → `HTTP/1.1 301 Moved Permanently`,
-  `Location: https://owasp.org/` (cleartext redirects to TLS). HTTPS handshake
-  `Verify return code: 0 (ok)`.
+- Requirement: Verify that only the latest recommended versions of the TLS protocol are enabled, such as TLS 1.2 and TLS 1.3. The latest version of the TLS protocol must be the preferred option.
+- Mechanism: tool (testssl.sh)
+- Notes: TLS 1.1 and older are not offered, and TLS 1.3 is chosen when both sides support it.
 
-### V12.2.2 — Secure Communication (L1) — **PASS**
-- **Requirement:** External-facing services use publicly trusted TLS certificates.
-- **Evidence:** `openssl s_client` → `issuer=C=US, O=Google Trust Services, CN=WE1`,
-  `Verify return code: 0 (ok)` against the system trust store — publicly trusted chain.
+- command: testssl.sh --protocols --server-preference localhost:28443 (testssl.sh 3.2.5), collected 2026-12-21T21:22:40Z, sha256 267942cc34c3fa537bf5432d5c555da02ba1ede968669d2ea15f3b0ded8eea2b, raw output raw/testssl.txt
 
-## Reproduce
+<pre> SSLv2      not offered (OK)
+ SSLv3      not offered (OK)
+ TLS 1      not offered
+ TLS 1.1    not offered
+ TLS 1.2    offered (OK)
+ TLS 1.3    offered (OK): final</pre>
 
-```bash
-SKILL=.claude/skills/asvs-verify
-uvx --from "$SKILL" asvs scaffold --level L1 --chapter V12 --target "owasp.org" --out v12.json
-# for each requirement: run the tool, paste output into evidence, set verdict
-echo | openssl s_client -connect owasp.org:443 -tls1_3 2>/dev/null | grep -iE "Protocol|Cipher is|Verify"
-curl -sSI http://owasp.org | grep -iE "^HTTP|^location"
-uvx --from "$SKILL" asvs report --checklist v12.json
-```
+- command: openssl s&#95;client -connect localhost:28443 (openssl 4.1.0), collected 2026-12-21T21:22:40Z, sha256 7ba6064eaf889a8d2de6603dacd6eeea3cb65edfe7f84c2f65e48ce0da439cc4, raw output raw/handshake.txt
+
+<pre>New, TLSv1.3, Cipher is TLS&#95;AES&#95;256&#95;GCM&#95;SHA384</pre>
+
+### V12.2.1 (L1): PASS
+
+- Requirement: Verify that TLS is used for all connectivity between a client and external facing, HTTP-based services, and does not fall back to insecure or unencrypted communications.
+- Mechanism: hybrid (testssl.sh)
+- Notes: The only plain HTTP listener redirects to HTTPS and serves no content.
+
+- command: curl -sSi http://localhost:28080/ (curl 8.7.1), collected 2026-12-21T21:22:40Z, sha256 8f86857265e52715e6652ec90757962914ec8da32826004b752397d5d1afcd22, raw output raw/http.txt
+
+<pre>HTTP/1.0 301 Moved Permanently</pre>
+
+### V12.2.2 (L1): FAIL
+
+- Requirement: Verify that external facing services use publicly trusted TLS certificates.
+- Mechanism: hybrid (testssl.sh)
+- Remediation: Use a certificate from a publicly trusted CA, then repeat the command and expect 'Verify return code: 0 (ok)'.
+
+- command: openssl s&#95;client -connect localhost:28443 (openssl 4.1.0), collected 2026-12-21T21:22:40Z, sha256 7ba6064eaf889a8d2de6603dacd6eeea3cb65edfe7f84c2f65e48ce0da439cc4, raw output raw/handshake.txt
+
+<pre>Verify return code: 18 (self-signed certificate)</pre>

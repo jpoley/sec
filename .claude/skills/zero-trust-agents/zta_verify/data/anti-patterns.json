@@ -5,35 +5,35 @@
       "id": "AP-STATIC-KEY", "name": "Static/grepable API keys as authentication",
       "quote": "Static API keys and shared service-account passwords are among the first things an attacker with model-assisted code analysis will find; they are no longer a legitimate entry point, not even at Foundation.",
       "paper_anchor": "#service-authentication",
-      "probe": "secrets_in_code", "fails": ["ZT-IDN-2F", "ZT-TOOL-1", "ZT-CRED-1"],
+      "probes": ["secrets_in_code"], "fails": ["ZT-IDN-2F", "ZT-TOOL-1", "ZT-CRED-1"],
       "test": "impossible-vs-tedious: rotating a credential that can be grepped out of a lockfile does not raise attacker cost meaningfully"
     },
     {
       "id": "AP-EMBEDDED-CRED", "name": "Credentials embedded in code or configuration files",
       "quote": "Credentials should never appear in code or configuration files; inject them at runtime from secrets management systems that log access and support emergency revocation.",
       "paper_anchor": "#phase-6-protect-agent-credentials",
-      "probe": "secrets_in_code", "fails": ["ZT-IDN-2F", "ZT-CRED-1"],
+      "probes": ["secrets_in_code", "env_file_tracked"], "fails": ["ZT-IDN-2F", "ZT-CRED-1"],
       "test": "removes capability vs throttles it: embedded credentials are exfiltratable from a compromised host"
     },
     {
       "id": "AP-SHARED-CRED", "name": "Shared credentials across multiple agents",
       "quote": "If you break it into multiple agents and provide them all the same credentials, you have failed to compartmentalize the risk.",
       "paper_anchor": "#phase-3-define-agent-boundaries",
-      "probe": null, "fails": ["ZT-CRED-1"],
+      "probes": [], "fails": ["ZT-CRED-1"],
       "test": "blast radius: a single theft grants attackers the combined access of every agent using that secret"
     },
     {
       "id": "AP-FRICTION", "name": "Friction-only controls treated as barriers",
       "quote": "Mitigations whose value comes from friction rather than a hard barrier—including extra pivot hops, rate limits, non-standard ports, and SMS-based MFA—degrade significantly against an adversary that can grind through tedious steps at scale.",
       "paper_anchor": "#a-design-test-impossible-not-tedious",
-      "probe": null, "fails": ["ZT-BND-3", "ZT-ACC-3F", "ZT-TOOL-4"],
+      "probes": [], "fails": ["ZT-BND-3", "ZT-ACC-3F", "ZT-TOOL-4"],
       "test": "impossible-vs-tedious: prefer a control that removes a capability over a control that throttles it"
     },
     {
       "id": "AP-KEYROTATION", "name": "API keys with rotation treated as legitimate Foundation posture",
       "quote": "If you are running API keys with rotation policies today, treat it as a known gap rather than a legitimate Foundation posture.",
       "paper_anchor": "#service-authentication",
-      "probe": "secrets_in_code", "fails": ["ZT-IDN-2F"],
+      "probes": ["secrets_in_code"], "fails": ["ZT-IDN-2F"],
       "test": "Move to short-lived tokens first, and bind credentials to hardware wherever you can"
     }
   ]

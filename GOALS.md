@@ -32,6 +32,13 @@ verdict → remediation), pointed at agent-specific risk.
       advisories for the two disqualifiers no probe can detect.
 - [x] Mermaid diagrams-as-code (verdict pie/xychart + trust-boundary flowchart)
       and opt-in GitHub issue emission (`gh` command shown, never auto-run).
+- [x] Assessment loop: `zta set` and `zta status` record verdicts safely, `zta render`
+      writes the whole document, and threat coverage is computed from the verdicts.
+      Checklists record the target's path, commit and probe time. Scope is recomputed, so
+      a checklist with rows removed cannot pass.
+- [x] Probe hits are marked code, config or doc, and `zta profile-suggest` proposes
+      profile flags. 33 of 77 controls have probes; the rest state why not.
+- [x] A test suite, and a mutation run that proves the tests can fail.
 - [x] Hardened by 3 rounds of independent harsh review (logged to
       `.logs/zero-trust-agents-skill-build.jsonl`).
 

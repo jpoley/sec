@@ -1,197 +1,168 @@
-#!/usr/bin/env python3
-"""Deterministic renderers for zta_verify: diagrams-as-code (Mermaid) and
-GitHub issue bodies. Kept separate from the engine so both stay well under the
-500-line limit. Everything here is a pure function of a filled checklist —
-deterministic output, no model reasoning, no side effects beyond returning text.
+"""Render an assessment as Markdown.
+
+Output depends only on the checklist and the bundled data. Text from the checklist is
+encoded so it cannot add links, HTML or table rows.
 """
 from __future__ import annotations
 
-from collections import Counter, OrderedDict
+import re
 
-VERDICTS = ("PASS", "FAIL", "N/A", "NEEDS-EVIDENCE")
-_SEV = {"foundation": "high", "enterprise": "medium", "advanced": "low"}
+from . import catalog as cat
+from .textsafe import md, one_line
 
-
-def _by_domain(reqs):
-    d = OrderedDict()
-    for r in reqs:
-        d.setdefault((r["domain"], r.get("domain_name", r["domain"])), []).append(r)
-    return d
-
-
-def mermaid_summary(checklist):
-    """A stacked bar-ish pie per verdict + a domain coverage table as Mermaid."""
-    reqs = checklist["requirements"]
-    counts = Counter(r.get("verdict", "NEEDS-EVIDENCE") for r in reqs)
-    out = ["```mermaid", "pie showData title Zero Trust for AI Agents — verdicts"]
-    for v in VERDICTS:
-        if counts[v]:
-            out.append(f'    "{v}" : {counts[v]}')
-    out.append("```")
-    # Per-domain stacked view via a Mermaid xychart (bar) of PASS vs gaps.
-    dom = _by_domain(reqs)
-    labels, passed, gaps = [], [], []
-    for (code, _name), rs in dom.items():
-        labels.append(code)
-        passed.append(sum(1 for r in rs if r.get("verdict") == "PASS"))
-        gaps.append(sum(1 for r in rs if r.get("verdict") in ("FAIL", "NEEDS-EVIDENCE")))
-    out += ["", "```mermaid", "xychart-beta",
-            f'    title "PASS vs open (FAIL+NEEDS-EVIDENCE) by domain"',
-            f'    x-axis [{", ".join(labels)}]',
-            f'    y-axis "Controls" 0 --> {max([1] + passed + gaps)}',
-            f'    bar [{", ".join(map(str, passed))}]',
-            f'    line [{", ".join(map(str, gaps))}]',
-            "```"]
-    return "\n".join(out)
+BOUNDARY = """```mermaid
+flowchart LR
+    subgraph untrusted[Untrusted inputs]
+        U[User input]
+        W[Web / documents / RAG sources]
+    end
+    subgraph boundary[Agent trust boundary]
+        A[Agent with its own identity]
+        M[(Persistent memory)]
+    end
+    subgraph tools[Tools, deny by default]
+        T1[Read-only database]
+        T2[Send email, needs approval]
+    end
+    U -->|validate| A
+    W -->|isolate| A
+    A -->|short-lived credential| T1
+    A -->|escalation| T2
+    A <-->|TTL and integrity check| M
+```"""
 
 
-def mermaid_trust_boundary():
-    """A reusable trust-boundary / blast-radius diagram skeleton the assessor
-    fills with the target's real agents, tools, memory, and credentials."""
-    return "\n".join([
-        "```mermaid",
-        "flowchart LR",
-        "    subgraph untrusted[Untrusted inputs]",
-        "        U[User input]",
-        "        W[Web / documents / RAG sources]",
-        "    end",
-        "    subgraph boundary[Agent trust boundary]",
-        "        A[Agent — unique crypto identity]",
-        "        M[(Persistent memory)]",
-        "    end",
-        "    subgraph tools[Tools — deny-by-default allow-list]",
-        "        T1[Tool: read-only DB]",
-        "        T2[Tool: email send — HITL gated]",
-        "    end",
-        "    U -->|spotlight / validate| A",
-        "    W -->|input isolation| A",
-        "    A -->|short-lived, per-agent creds| T1",
-        "    A -->|escalation trigger| T2",
-        "    A <-->|TTL + integrity check| M",
-        "    classDef danger fill:#fee,stroke:#c00;",
-        "    classDef safe fill:#efe,stroke:#0a0;",
-        "    class U,W danger;",
-        "    class A,M,T1,T2 safe;",
-        "```",
-    ])
+def table(head, rows):
+    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    return "\n".join(lines + ["| " + " | ".join(r) + " |" for r in rows])
 
 
-def report_md(cl, counts, total, applicable, problems, unenforceable, result):
-    """Markdown assessment with Mermaid diagrams-as-code."""
-    verified = counts["PASS"] + counts["FAIL"]
-    print(f"# Zero Trust for AI Agents — Assessment — {cl.get('target','?')}\n")
-    print(f"- **Framework:** {cl.get('source','Zero Trust for AI Agents')}")
-    print(f"- **Target tier:** {cl.get('target_tier')}  |  **Profile:** {cl.get('profile')}")
-    print(f"- **Result:** **{result}**  "
-          f"(conformance {counts['PASS']}/{applicable} applicable, coverage {verified}/{applicable})\n")
-    print("## Verdicts\n")
-    print(mermaid_summary(cl))
-    print("\n## Trust boundary (fill in with the target's real components)\n")
-    print(mermaid_trust_boundary())
-    if unenforceable:
-        print("\n## Un-probeable disqualifiers (confirm by inspection)\n")
-        for u in unenforceable:
-            print(f"- {u}")
-    if problems:
-        print("\n## Integrity problems\n")
-        for p in problems:
-            print(f"- {p}")
+def _cat(text):
+    """Catalogue text is trusted, but a pipe would still split a table cell."""
+    return text.replace("|", "\\|")
 
 
-def _issue_labels(r):
-    labels = ["zero-trust-agents", f"tier:{r.get('min_tier','?')}", f"domain:{r['domain']}"]
-    if r.get("verdict") == "FAIL":
-        labels.append(f"severity:{_SEV.get(r.get('min_tier'), 'medium')}")
+def _cell(value):
+    return md(value) if str(value).strip() else "–"
+
+
+def ratio(n, of):
+    return f"{n}/{of} = {n / of:.1%}" if of else "0/0"
+
+
+def provenance(cl):
+    """[(label, value)] shared by the text report and the document."""
+    p = cl["provenance"]
+    get = lambda k: one_line(p[k], 400) if isinstance(p.get(k), (str, int)) else None
+    if p.get("probed_at") is None:
+        commit = "not recorded (run `zta probe`)"
+    elif p.get("target_commit"):
+        dirty = p.get("target_dirty")
+        commit = get("target_commit") + (" with uncommitted changes" if dirty else "")
     else:
-        labels.append("needs-evidence")
-    return labels
+        commit = "none (not a git repository, or no commits)"
+    return [("Target path", get("target_path") or "not recorded"), ("Commit", commit),
+            ("Probed at", get("probed_at") or "never"), ("Created at", get("created_at") or "not recorded"),
+            ("Engine", f"zta {get('engine_version') or '(unknown version)'}")]
 
 
-def issue_body(r, checklist):
-    """Markdown body for a single control's GitHub issue."""
-    target = checklist.get("target", "?")
-    section = r.get("section", "")
-    anchor = r.get("paper_anchor", "")
-    lines = [
-        f"**Control:** `{r['id']}` — {r.get('capability', '')}",
-        f"**Domain:** {r.get('domain_name', r['domain'])}  |  **Tier:** {r.get('min_tier','?')}  |  **Type:** {r.get('type','?')}",
-        f"**Target:** {target}",
-        f"**Framework reference:** Anthropic — *Zero Trust for AI Agents*, "
-        f"section “{section}” (anchor `{anchor}` in the source paper)",
-        f"**Verdict:** {r.get('verdict','NEEDS-EVIDENCE')}",
-        "",
-        "### Requirement",
-        r.get("requirement", ""),
-        "",
-        "### Evidence / current state",
-        (r.get("evidence") or "_none recorded — this item is unverified_"),
-        "",
-        "### Remediation",
-        (r.get("remediation") or "_TODO: define the concrete fix that closes this control._"),
-    ]
-    if r.get("disqualified_by"):
-        lines += ["", "### Disqualifiers to check",
-                  "The paper explicitly rejects these postures (auto-FAIL): "
-                  + ", ".join(f"`{d}`" for d in r["disqualified_by"])]
-    if r.get("mechanism"):
-        lines += ["", f"_Mechanism: {r['mechanism']}"
-                  + (f"  |  probe: `{r['suggested_probe']}`_" if r.get("suggested_probe") else "_")]
-    lines += ["", f"**Suggested labels:** {', '.join(_issue_labels(r))}"]
+def scope_text(e):
+    return "ALL" if e["domains"] is None else ", ".join(e["domains"]) + " only (PARTIAL SCOPE)"
+
+
+def _charts(e):
+    pie = ["```mermaid", "pie showData title Verdicts"]
+    pie += [f'    "{v}" : {e["counts"][v]}' for v in cat.VERDICTS if e["counts"][v]]
+    domains = list(dict.fromkeys(r["domain"] for r in e["rows"]))
+    passed = [sum(r["domain"] == d and r["verdict"] == "PASS" for r in e["rows"]) for d in domains]
+    still = [sum(r["domain"] == d and r["verdict"] in ("FAIL", "NEEDS-EVIDENCE") for r in e["rows"]) for d in domains]
+    bars = ["```mermaid", "xychart-beta", '    title "PASS (bar) and open (line) by domain"',
+            f"    x-axis [{', '.join(domains)}]", f'    y-axis "Controls" 0 --> {max([1, *passed, *still])}',
+            f"    bar [{', '.join(map(str, passed))}]", f"    line [{', '.join(map(str, still))}]", "```"]
+    return "\n".join(pie + ["```", ""] + bars)
+
+
+def _flags(profile):
+    yes, no = cat.parse_profile(profile)
+    return table(["Flag", "Value", "Evidence"],
+                 [[f"`{f}`", "yes" if f in yes else "no" if f in no else "unknown", ""] for f in cat.PROFILE_FLAGS])
+
+
+def _threats(e):
+    ids = lambda xs: ", ".join(f"`{x}`" for x in xs) or "–"
+    return table(["Threat", "State", "Passed", "Open"],
+                 [[_cat(t["threat"]["name"]), t["state"], ids(t["passed"]), ids(t["open"])] for t in e["threats"]])
+
+
+def hit_text(h):
+    more = f" (+{h['matches'] - 1})" if isinstance(h.get("matches"), int) and h["matches"] > 1 else ""
+    return f"{one_line(h['at'], 300)}{more} [{one_line(h['kind'], 10)}]"
+
+
+def _finding(r):
+    lines = [f"### {r['id']} — {r['capability']}", "",
+             f"- **Verdict:** {r['verdict']}",
+             f"- **Tier:** {r['min_tier']}",
+             f"- **Requirement:** {r['requirement']}",
+             f"- **Paper section:** {r['section']} (`{r['paper_anchor']}`)"]
+    if r["threats"]:
+        lines.append(f"- **Threats:** {', '.join(r['threats'])}")
+    if r["disqualified_by"]:
+        lines.append(f"- **Ruled-out postures to check:** {', '.join(r['disqualified_by'])}")
+    lines.append(f"- **Evidence:** {_cell(r['evidence'])}")
+    for s in r["probe_signals"]:
+        hits = "; ".join(md(hit_text(h)) for h in s["hits"][:3]) or "no hits"
+        lines.append(f"- **Probe {md(s.get('probe', '?'))}:** {hits}")
+    if r["verdict"] == "FAIL" or r["remediation"].strip():
+        lines.append(f"- **Remediation:** {_cell(r['remediation'])}")
+    if r["notes"].strip():
+        lines.append(f"- **Notes:** {md(r['notes'])}")
     return "\n".join(lines)
 
 
-def issues_markdown(checklist, include_needs_evidence=False):
-    """Emit one titled issue block per open control (FAIL always; NEEDS-EVIDENCE
-    if requested). Returns a single markdown doc; the developer runs `gh issue
-    create` themselves — this tool never creates issues on its own."""
-    reqs = checklist["requirements"]
-    open_states = {"FAIL"} | ({"NEEDS-EVIDENCE"} if include_needs_evidence else set())
-    rows = [r for r in reqs if r.get("verdict") in open_states]
-    out = [f"# Zero Trust for AI Agents — {len(rows)} issue(s) for {checklist.get('target','?')}", ""]
-    if not rows:
-        out.append("_No open controls to file. (Nothing FAIL"
-                    + ("/NEEDS-EVIDENCE" if include_needs_evidence else "") + ".)_")
-        return "\n".join(out)
-    out += ["> Copy each block into a new issue, or use the `gh` command shown. "
-            "This skill emits issue text; it does not create issues for you.", ""]
-    for r in rows:
-        title = f"[ZT] {r['id']}: {r.get('capability','')[:80]}"
-        out += [f"## {title}", "", issue_body(r, checklist), "",
-                "<details><summary>gh command</summary>", "", "```bash",
-                f"gh issue create \\", f"  --title {_sh(title)} \\",
-                f"  --label {_sh(','.join(_issue_labels(r)))} \\",
-                "  --body-file - <<'EOF'", issue_body(r, checklist), "EOF", "```", "</details>", "", "---", ""]
-    return "\n".join(out)
+def _findings(e):
+    out, domain = [], None
+    for r in e["rows"]:
+        if r["domain"] != domain:
+            domain = r["domain"]
+            out.append(f"## {domain}: {r['domain_name']}")
+        out.append(_finding(r))
+    return "\n\n".join(out)
 
 
-def collective_issue(checklist, include_needs_evidence=True):
-    """One umbrella issue with a task list of every open control."""
-    reqs = checklist["requirements"]
-    open_states = {"FAIL"} | ({"NEEDS-EVIDENCE"} if include_needs_evidence else set())
-    rows = [r for r in reqs if r.get("verdict") in open_states]
-    counts = Counter(r.get("verdict", "NEEDS-EVIDENCE") for r in reqs)
-    title = (f"[Zero Trust for AI Agents] Harden {checklist.get('target','?')} "
-             f"to {checklist.get('target_tier','?')} — {len(rows)} open control(s)")
-    body = [f"Assessment of **{checklist.get('target','?')}** against Anthropic's "
-            "Zero Trust for AI Agents framework "
-            f"(target tier: **{checklist.get('target_tier','?')}**).", "",
-            f"PASS {counts['PASS']} · FAIL {counts['FAIL']} · N/A {counts['N/A']} · "
-            f"NEEDS-EVIDENCE {counts['NEEDS-EVIDENCE']}", "",
-            "## Open controls", ""]
-    for (code, name), rs in _by_domain([r for r in rows]).items():
-        body.append(f"### {code} — {name}")
-        for r in rs:
-            mark = "🔴" if r.get("verdict") == "FAIL" else "⚪"
-            sect = f" — §“{r.get('section','')}”" if r.get("section") else ""
-            body.append(f"- [ ] {mark} `{r['id']}` ({r.get('min_tier','?')}) — {r.get('capability','')}{sect}")
-        body.append("")
-    out = [f"# {title}", "", "\n".join(body),
-           "<details><summary>gh command</summary>", "", "```bash",
-           f"gh issue create --title {_sh(title)} --label zero-trust-agents --body-file ISSUE.md",
-           "```", "</details>"]
-    return "\n".join(out)
-
-
-def _sh(s):
-    """Single-quote a string for a POSIX shell."""
-    return "'" + str(s).replace("'", "'\\''") + "'"
+def document(cl, e):
+    pick = lambda v: [r for r in e["rows"] if r["verdict"] == v]
+    c = e["counts"]
+    exposed = [t["threat"]["name"] for t in e["threats"] if t["state"] == "exposed"]
+    problems = [f"- `{md(i)}`: {md(p)}" for i, p in e["problems"]]
+    advice = [f"- `{i}`: {p}" for i, p in e["advisories"]]
+    values = {
+        "target": md(cl["target"]),
+        "banner": f"> **INCOMPLETE.** {md(e['result'])}. Do not use this as an attestation.\n\n"
+                  if "INCOMPLETE" in e["result"] else "",
+        "result": md(e["result"]),
+        "source": cat.controls()["source"],
+        "tier": cl["target_tier"],
+        "domains": scope_text(e),
+        "profile": md(cl["profile"]) or "(no flags set)",
+        "conformance": ratio(c["PASS"], e["applicable"]),
+        "coverage": ratio(c["PASS"] + c["FAIL"], e["applicable"]),
+        "provenance": "\n".join(f"| {k} | {md(v)} |" for k, v in provenance(cl)),
+        "exposed": f"**Exposed threats ({len(exposed)}):** {', '.join(exposed)}\n" if exposed else "",
+        "counts": table(["Verdict", "Count"], [[v, str(c[v])] for v in cat.VERDICTS] + [["Total", str(e["total"])]]),
+        "charts": _charts(e),
+        "flags": _flags(cl["profile"]),
+        "boundary": BOUNDARY,
+        "threats": _threats(e),
+        "problems": "".join(f"## {head}\n\n" + "\n".join(items) + "\n\n" for head, items in
+                            (("Integrity problems", problems), ("Confirm by inspection", advice)) if items),
+        "failed": table(["Control", "Capability", "Tier", "Remediation"],
+                        [[f"`{r['id']}`", _cat(r["capability"]), r["min_tier"], _cell(r["remediation"])]
+                         for r in pick("FAIL")]) if c["FAIL"] else "None.",
+        "unverified": table(["Control", "Capability", "Tier", "Mechanism"],
+                            [[f"`{r['id']}`", _cat(r["capability"]), r["min_tier"], r["mechanism"]]
+                             for r in pick("NEEDS-EVIDENCE")]) if c["NEEDS-EVIDENCE"] else "None.",
+        "findings": _findings(e),
+    }
+    template = cat.DATA.joinpath("assessment.md").read_text(encoding="utf-8")
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], template)     # one pass: values are not re-expanded

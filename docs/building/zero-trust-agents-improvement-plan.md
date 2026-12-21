@@ -5,6 +5,8 @@ Deep-review of `.claude/skills/zero-trust-agents/` against its reference
 non-negotiables: provable-not-plausible, authoritative data, honest
 NEEDS-EVIDENCE, target-named, checker-not-enforcer).
 
+**Status:** implemented in zta 1.1.0 (issues #2 to #10). The analysis below describes 1.0.0.
+
 **Review date:** 2026-07-12 · **Reviewer:** Claude Code (planning session, no implementation)
 
 ## What is already strong (keep, don't churn)

@@ -25,9 +25,9 @@ Friction — extra pivot hops, rate limits, non-standard ports, SMS-based MFA �
 degrades against an adversary with unlimited patience and near-zero per-attempt
 cost. Prefer a control that **removes a capability** over one that **throttles it**.
 
-This test is why the engine ships **auto-FAIL disqualifiers** (see
-`data/anti-patterns.json`). When one is present, the affected controls are FAIL
-regardless of any compensating capability:
+This test is why the engine ships **disqualifiers** (see
+`zta_verify/data/anti-patterns.json`). When one is present, the affected controls are
+FAIL regardless of any compensating capability:
 
 | Anti-pattern | Why it fails, even at Foundation |
 |--------------|----------------------------------|
@@ -44,7 +44,7 @@ is **N/A** (with justification); one that applies but you couldn't verify is
 **NEEDS-EVIDENCE**. The `--profile` flag is **tri-state**:
 
 - **assert TRUE** — list the flag: `--profile uses_tools,multi_agent`
-- **assert FALSE** — negate with `!`: `--profile !untrusted_input` (this is the
+- **assert FALSE** — negate with `!`: `--profile '!untrusted_input'` (this is the
   *only* thing that marks a gated control N/A — with an honest "assessor asserted
   the target is not X" justification)
 - **unknown** — omit the flag: its gated controls stay **in scope** as

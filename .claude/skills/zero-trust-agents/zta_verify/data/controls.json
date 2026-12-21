@@ -22,320 +22,327 @@
     "MEA": "Phase 8 — Measure what matters",
     "DEF": "Part V — Defensive operations"
   },
+  "no_probe_reasons": {
+    "document": "The evidence is a written policy, plan or process, often kept outside the repository.",
+    "infrastructure": "Implemented in cloud, network, identity or hardware services that the repository may not describe.",
+    "design": "Depends on what the code means (who may do what, and when), which a text pattern cannot tell.",
+    "runtime": "Only visible in a running system and its telemetry.",
+    "external-tool": "Needs a dedicated analyser. Run one and cite its output."
+  },
   "controls": [
     {
       "id": "ZT-IDN-1F", "domain": "IDN", "section": "Agent identity verification", "type": "tiered", "min_tier": "foundation",
       "capability": "Unique cryptographic identifiers for each agent instance",
       "implementation": "Assign persistent agent IDs backed by cryptographic material (not just labels). Track agent lifecycle from creation through retirement. IDs appear in all logs and access requests.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "agent_identity",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["agent_identity"],
       "paper_anchor": "#agent-identity-verification", "threats": ["THR-CONFUSED-DEPUTY", "THR-PRIV-UNSCOPED"], "disqualified_by": []
     },
     {
       "id": "ZT-IDN-1E", "domain": "IDN", "section": "Agent identity verification", "type": "tiered", "min_tier": "enterprise",
       "capability": "Certificate-based authentication with full lifecycle management",
       "implementation": "Issue X.509 certificates to each agent. Require certificate presentation for all service connections. Implement certificate lifecycle management, including rotation and revocation.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#agent-identity-verification", "threats": ["THR-CONFUSED-DEPUTY"], "disqualified_by": []
     },
     {
       "id": "ZT-IDN-1A", "domain": "IDN", "section": "Agent identity verification", "type": "tiered", "min_tier": "advanced",
       "capability": "Hardware-backed identity with attestation",
       "implementation": "Store agent credentials in hardware security modules (HSMs) or trusted platform modules (TPMs). Implement remote attestation to verify agent integrity before granting access. Use confidential computing enclaves for sensitive operations.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#agent-identity-verification", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-IDN-2F", "domain": "IDN", "section": "Service authentication", "type": "tiered", "min_tier": "foundation",
       "capability": "Short-lived tokens issued by an identity provider, with automatic refresh",
       "implementation": "Implement OAuth 2.0 or similar token-based authentication. Issue tokens with expiration measured in minutes. Automate token refresh without human intervention. Never embed credentials in code or configuration files.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "secrets_in_code",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["secrets_in_code", "token_lifecycle"],
       "paper_anchor": "#service-authentication", "threats": ["THR-MEM-PRIV"], "disqualified_by": ["AP-STATIC-KEY", "AP-EMBEDDED-CRED", "AP-KEYROTATION"]
     },
     {
       "id": "ZT-IDN-2E", "domain": "IDN", "section": "Service authentication", "type": "tiered", "min_tier": "enterprise",
       "capability": "Mutual TLS with certificate pinning",
       "implementation": "Require both client and server certificate validation. Pin expected certificates to prevent man-in-the-middle attacks. Implement certificate transparency monitoring.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "mtls_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["mtls_refs"],
       "paper_anchor": "#service-authentication", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-IDN-2A", "domain": "IDN", "section": "Service authentication", "type": "tiered", "min_tier": "advanced",
       "capability": "Hardware-bound credentials with attested issuance",
       "implementation": "Bind authentication material to hardware identity so credentials cannot be exfiltrated from a compromised host. Root every service-to-service call in attested hardware, including calls between production services.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#service-authentication", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-1F", "domain": "ACC", "section": "Permission models", "type": "tiered", "min_tier": "foundation",
       "capability": "Role-based access control (RBAC) with deny-by-default",
       "implementation": "Define roles matching agent functions. Assign minimum permissions required for each role. Block all access not explicitly granted. Treat this as a starting posture, not a destination.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "tool_permissions",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["tool_permissions"],
       "paper_anchor": "#permission-models", "threats": ["THR-PRIV-UNSCOPED", "THR-TOOLCHAIN"], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-1E", "domain": "ACC", "section": "Permission models", "type": "tiered", "min_tier": "enterprise",
       "capability": "Attribute-based access control (ABAC) with context-aware policies",
       "implementation": "Incorporate request attributes including time, location, data sensitivity, and risk score into authorization decisions. Adjust permissions dynamically based on context.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["policy_as_code"],
       "paper_anchor": "#permission-models", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-1A", "domain": "ACC", "section": "Permission models", "type": "tiered", "min_tier": "advanced",
       "capability": "Continuous authorization with real-time policy evaluation",
       "implementation": "Evaluate authorization at each action rather than session start. Integrate threat intelligence and behavioral analytics into authorization decisions. Revoke access immediately when risk indicators change.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#permission-models", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-2F", "domain": "ACC", "section": "Privilege scoping", "type": "tiered", "min_tier": "foundation",
       "capability": "Static least-privilege roles per agent function",
       "implementation": "Define role boundaries during agent deployment. Review and certify permissions periodically. Remove unused permissions during reviews.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": "tool_permissions",
+      "applies_when": ["always"], "mechanism": "inspection", "probes": ["tool_permissions"],
       "paper_anchor": "#privilege-scoping", "threats": ["THR-PRIV-UNSCOPED"], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-2E", "domain": "ACC", "section": "Privilege scoping", "type": "tiered", "min_tier": "enterprise",
       "capability": "Dynamic privilege adjustment based on task requirements",
       "implementation": "Elevate permissions only when specific tasks require them. Return to baseline permissions after task completion. Log all privilege changes.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#privilege-scoping", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-2A", "domain": "ACC", "section": "Privilege scoping", "type": "tiered", "min_tier": "advanced",
       "capability": "Just-In-Time (JIT) and Just-Enough-Administration (JEA) with automatic expiration",
       "implementation": "Grant permissions only at moment of need. Scope access to specific resources for specific durations. Automatically revoke permissions after task completion or timeout.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#privilege-scoping", "threats": ["THR-MEM-PRIV"], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-3F", "domain": "ACC", "section": "Resource boundaries", "type": "tiered", "min_tier": "foundation",
       "capability": "Identity-based isolation of agent workloads, backed by network segmentation",
       "implementation": "Give every agent workload a cryptographic identity; have services accept connections only from explicitly named callers. Use network segmentation as a backstop, not the primary boundary. Block unnecessary east-west traffic.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#resource-boundaries", "threats": ["THR-TOOLCHAIN", "THR-CONFUSED-DEPUTY"], "disqualified_by": ["AP-FRICTION"]
     },
     {
       "id": "ZT-ACC-3E", "domain": "ACC", "section": "Resource boundaries", "type": "tiered", "min_tier": "enterprise",
       "capability": "Sandboxed execution environments per agent",
       "implementation": "Run agents in containers with restricted capabilities. Use container runtimes like gVisor that provide additional syscall filtering. Limit mounted volumes and network access. Treat sandboxing as table stakes for any agent handling untrusted input.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "sandbox_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["sandbox_refs", "container_config"],
       "paper_anchor": "#resource-boundaries", "threats": ["THR-PINJ-INDIRECT", "THR-RESOURCE"], "disqualified_by": []
     },
     {
       "id": "ZT-ACC-3A", "domain": "ACC", "section": "Resource boundaries", "type": "tiered", "min_tier": "advanced",
       "capability": "Hardware isolation with confidential computing",
       "implementation": "Deploy agents in hardware-isolated environments using technologies like AMD SEV or Intel TDX. Implement microVM architectures using lightweight hypervisors. Verify execution environment integrity through attestation.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#resource-boundaries", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-1F", "domain": "OBS", "section": "Action logging", "type": "tiered", "min_tier": "foundation",
       "capability": "Comprehensive logs of agent actions with timestamps and context",
       "implementation": "Log all tool invocations, data access, and external communications. Include agent identity, action details, and request context. Retain logs according to regulatory requirements.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "logging_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["logging_refs"],
       "paper_anchor": "#action-logging", "threats": ["THR-TOOLCHAIN"], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-1E", "domain": "OBS", "section": "Action logging", "type": "tiered", "min_tier": "enterprise",
       "capability": "Immutable audit trails with integrity verification",
       "implementation": "Write logs to append-only storage. Implement cryptographic verification of log integrity. Replicate logs to prevent single-point tampering.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["immutable_log_refs"],
       "paper_anchor": "#action-logging", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-1A", "domain": "OBS", "section": "Action logging", "type": "tiered", "min_tier": "advanced",
       "capability": "Real-time streaming to SIEM with correlation capabilities",
       "implementation": "Stream logs to centralized security monitoring. Correlate agent activity with other security events. Enable real-time alerting on suspicious patterns.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#action-logging", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-2F", "domain": "OBS", "section": "Traceability", "type": "tiered", "min_tier": "foundation",
       "capability": "Request IDs linking agent actions to triggering events",
       "implementation": "Generate unique identifiers for each user request. Propagate IDs through all resulting agent actions. Enable filtering logs by request chain.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "request_id",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["request_id"],
       "paper_anchor": "#traceability", "threats": ["THR-CONFUSED-DEPUTY"], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-2E", "domain": "OBS", "section": "Traceability", "type": "tiered", "min_tier": "enterprise",
       "capability": "Distributed tracing across multi-agent workflows",
       "implementation": "Implement OpenTelemetry or similar standards for cross-agent tracing. Capture timing and dependency information. Visualize request flows across agent boundaries.",
-      "applies_when": ["multi_agent"], "mechanism": "hybrid", "probe": "otel_usage",
+      "applies_when": ["multi_agent"], "mechanism": "hybrid", "probes": ["otel_usage"],
       "paper_anchor": "#traceability", "threats": ["THR-PRIV-UNSCOPED"], "disqualified_by": []
     },
     {
       "id": "ZT-OBS-2A", "domain": "OBS", "section": "Traceability", "type": "tiered", "min_tier": "advanced",
       "capability": "Full provenance chains from input to output with intermediate steps",
       "implementation": "Record complete decision history including retrieved context, tool outputs, and reasoning steps. Enable replay of agent decisions for audit. Support regulatory requirements for algorithmic explainability.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#traceability", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-1F", "domain": "MON", "section": "Baseline establishment", "type": "tiered", "min_tier": "foundation",
       "capability": "Manual definition of expected agent behavior patterns",
       "implementation": "Document intended agent capabilities and access patterns. Define boundaries that should trigger alerts. Review and update definitions as agent functions evolve.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#baseline-establishment", "threats": ["THR-MEM-POISON"], "disqualified_by": []
     },
     {
       "id": "ZT-MON-1E", "domain": "MON", "section": "Baseline establishment", "type": "tiered", "min_tier": "enterprise",
       "capability": "Automated baseline learning from normal operations",
       "implementation": "Deploy monitoring that observes agent behavior and establishes statistical baselines. Identify typical tool usage patterns, access frequencies, and data volumes.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#baseline-establishment", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-1A", "domain": "MON", "section": "Baseline establishment", "type": "tiered", "min_tier": "advanced",
       "capability": "Continuous baseline refinement with drift detection",
       "implementation": "Update baselines as agent behavior legitimately evolves. Detect gradual drift that might indicate slow poisoning attacks. Alert on both sudden anomalies and gradual divergence.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#baseline-establishment", "threats": ["THR-MEM-POISON", "THR-SHARED-CTX"], "disqualified_by": []
     },
     {
       "id": "ZT-MON-2F", "domain": "MON", "section": "Anomaly detection", "type": "tiered", "min_tier": "foundation",
       "capability": "Threshold-based alerts for obvious deviations, backed by an automated first-pass triage",
       "implementation": "Define thresholds for metrics like API call rates, data access volumes, and error frequencies. Alert when thresholds are exceeded. Route every alert through an automated first-pass investigation before a human sees it.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": "rate_limit_refs",
+      "applies_when": ["always"], "mechanism": "inspection", "probes": ["rate_limit_refs"],
       "paper_anchor": "#anomaly-detection", "threats": ["THR-RESOURCE"], "disqualified_by": []
     },
     {
       "id": "ZT-MON-2E", "domain": "MON", "section": "Anomaly detection", "type": "tiered", "min_tier": "enterprise",
       "capability": "Statistical anomaly detection with tunable sensitivity",
       "implementation": "Apply statistical methods to identify unusual patterns. Adjust sensitivity to balance detection rate against false positives. Correlate anomalies across multiple metrics.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#anomaly-detection", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-2A", "domain": "MON", "section": "Anomaly detection", "type": "tiered", "min_tier": "advanced",
       "capability": "Machine learning-based behavioral analysis with contextual awareness",
       "implementation": "Deploy ML models trained on normal agent behavior. Incorporate context including time of day, user activity, and business cycles. Detect subtle anomalies that threshold-based approaches miss.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#anomaly-detection", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-3F", "domain": "MON", "section": "Automated response", "type": "tiered", "min_tier": "foundation",
       "capability": "Alerting to security teams for investigation, with model-drafted triage context",
       "implementation": "Route anomaly alerts to security operations. A triage agent produces a structured disposition (query, think, report) before the human sees the alert. Establish response procedures for common alert types.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#automated-response", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-3E", "domain": "MON", "section": "Automated response", "type": "tiered", "min_tier": "enterprise",
       "capability": "Automatic containment actions, including session termination and access revocation",
       "implementation": "Implement automated responses for high-confidence threats. Terminate suspicious agent sessions. Revoke credentials pending investigation.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#automated-response", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MON-3A", "domain": "MON", "section": "Automated response", "type": "tiered", "min_tier": "advanced",
       "capability": "Orchestrated response playbooks with graduated escalation",
       "implementation": "Deploy SOAR capabilities for automated investigation and response. Implement graduated responses based on threat severity. Coordinate containment across multiple systems.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#automated-response", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-1F", "domain": "IOC", "section": "Input sanitization", "type": "tiered", "min_tier": "foundation",
       "capability": "Basic input validation and length limits",
       "implementation": "Validate input formats against expected schemas. Enforce maximum lengths. Reject obviously malformed inputs.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "input_validation_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["input_validation_refs"],
       "paper_anchor": "#input-sanitization", "threats": ["THR-PINJ-DIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-1E", "domain": "IOC", "section": "Input sanitization", "type": "tiered", "min_tier": "enterprise",
       "capability": "Content filtering with known attack pattern detection",
       "implementation": "Deploy pattern matching for known injection techniques. Filter encoded payloads. Block inputs containing suspicious instruction patterns.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#input-sanitization", "threats": ["THR-PINJ-DIRECT", "THR-PINJ-INDIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-1A", "domain": "IOC", "section": "Input sanitization", "type": "tiered", "min_tier": "advanced",
       "capability": "Multi-layer validation with constitutional classifiers and spotlighting",
       "implementation": "Implement multiple detection methods in sequence. Use AI-based classifiers trained on adversarial examples. Apply spotlighting techniques that clearly delimit untrusted content.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#input-sanitization", "threats": ["THR-PINJ-INDIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-2F", "domain": "IOC", "section": "Output filtering", "type": "tiered", "min_tier": "foundation",
       "capability": "Output filtering for sensitive data patterns",
       "implementation": "Scan outputs for patterns matching PII, credentials, and sensitive business data. Block or redact detected sensitive content. Log filtering events.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "pii_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["pii_refs"],
       "paper_anchor": "#output-filtering", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-2E", "domain": "IOC", "section": "Output filtering", "type": "tiered", "min_tier": "enterprise",
       "capability": "Semantic analysis of outputs before delivery",
       "implementation": "Analyze output meaning rather than just pattern matching. Detect attempts to encode sensitive data. Identify outputs that might enable social engineering.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#output-filtering", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-IOC-2A", "domain": "IOC", "section": "Output filtering", "type": "tiered", "min_tier": "advanced",
       "capability": "Human-in-the-loop approval for high-risk actions",
       "implementation": "Require human review before executing actions with significant consequences. Present clear descriptions of intended actions. Log approval decisions for audit.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "hitl_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["hitl_refs"],
       "paper_anchor": "#output-filtering", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-1F", "domain": "INT", "section": "Configuration integrity", "type": "tiered", "min_tier": "foundation",
       "capability": "Version-controlled agent configurations",
       "implementation": "Store configurations in version control systems. Require review for configuration changes. Maintain history of all changes.",
-      "applies_when": ["always"], "mechanism": "tool", "probe": "config_in_vcs",
+      "applies_when": ["always"], "mechanism": "tool", "probes": ["config_in_vcs"],
       "paper_anchor": "#configuration-integrity", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-1E", "domain": "INT", "section": "Configuration integrity", "type": "tiered", "min_tier": "enterprise",
       "capability": "Signed configurations with deployment verification",
       "implementation": "Cryptographically sign approved configurations. Verify signatures before deployment. Reject unsigned or invalidly signed configurations.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "signing_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["signing_refs", "ci_deploy_verify", "ci_workflows"],
       "paper_anchor": "#configuration-integrity", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-1A", "domain": "INT", "section": "Configuration integrity", "type": "tiered", "min_tier": "advanced",
       "capability": "Immutable infrastructure with attestation",
       "implementation": "Deploy agents as immutable images. Verify image integrity through attestation before execution. Replace rather than modify running agents.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "infrastructure",
       "paper_anchor": "#configuration-integrity", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-2F", "domain": "INT", "section": "Recovery capabilities", "type": "tiered", "min_tier": "foundation",
       "capability": "Documented rollback procedures",
       "implementation": "Document steps to restore previous agent versions. Test rollback procedures periodically. Maintain previous versions for rapid restoration.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#recovery-capabilities", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-2E", "domain": "INT", "section": "Recovery capabilities", "type": "tiered", "min_tier": "enterprise",
       "capability": "Automated rollback with health checks",
       "implementation": "Implement automated deployment that verifies agent health. Roll back automatically when health checks fail. Maintain deployment history, enabling rapid reversion.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#recovery-capabilities", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-INT-2A", "domain": "INT", "section": "Recovery capabilities", "type": "tiered", "min_tier": "advanced",
       "capability": "Self-healing systems with automatic remediation",
       "implementation": "Deploy agents with automatic restart on failure. Implement circuit breakers that isolate failing components. Automatically provision replacement agents when recovery fails.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#recovery-capabilities", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-GOV-1F", "domain": "GOV", "section": "AI governance policies", "type": "tiered", "min_tier": "foundation",
       "capability": "Documented acceptable use and incident response policies",
       "implementation": "Define acceptable AI use cases and prohibited activities. Establish incident response procedures that address agent compromise. Document who approves agent deployments. Address Shadow AI where employees use LLMs without IT approval.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#ai-governance-policies", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-GOV-1E", "domain": "GOV", "section": "AI governance policies", "type": "tiered", "min_tier": "enterprise",
       "capability": "Formal governance framework with stakeholder oversight",
       "implementation": "Establish a cross-functional AI governance committee including security, legal, compliance, and business stakeholders. Implement approval processes for new agent deployments. Create risk assessment procedures specific to agentic systems. Conduct regular policy reviews.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#ai-governance-policies", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-GOV-1A", "domain": "GOV", "section": "AI governance policies", "type": "tiered", "min_tier": "advanced",
       "capability": "Continuous policy enforcement with automated compliance checking",
       "implementation": "Integrate policy checks into deployment pipelines. Implement automated detection of policy violations. Establish metrics for policy compliance and effectiveness. Maintain audit trails of governance decisions. Update policies based on incident learnings.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["policy_as_code", "ci_policy_checks", "ci_workflows"],
       "paper_anchor": "#ai-governance-policies", "threats": [], "disqualified_by": []
     },
 
@@ -343,224 +350,224 @@
       "id": "ZT-REQ-1", "domain": "REQ", "section": "Phase 1: Identify requirements", "type": "practice", "min_tier": "foundation",
       "capability": "Define regulatory requirements, operational goals, and constraints with stakeholder alignment",
       "implementation": "Define what regulatory requirements you need to meet, what operational goals you're trying to accomplish, and what constraints you're working within. Get security, legal, compliance, and business stakeholders aligned before you build.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#phase-1-identify-requirements", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-1", "domain": "SUP", "section": "AI Bill of Material (AI-BOM)", "type": "practice", "min_tier": "foundation",
       "capability": "Maintain an AI-BOM tracking model provenance, training dataset lineage, and fine-tuning parameters",
       "implementation": "Integrate an AI-BOM into existing supply chain security processes, treating model components with the same rigor applied to code dependencies.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "sbom_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["sbom_refs"],
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-MODEL", "THR-SUPPLY-TOOL"], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-2", "domain": "SUP", "section": "Evaluate dependency health automatically", "type": "practice", "min_tier": "foundation",
       "capability": "Score every dependency for supply-chain health signals in CI",
       "implementation": "OpenSSF Scorecard automatically scores every dependency on signals like branch protection, fuzzing coverage, signed releases, and maintainer activity. It runs in CI and helps identify unmaintained packages. Wire it in alongside your AI-BOM so model components and code dependencies carry the same risk signals.",
-      "applies_when": ["always"], "mechanism": "tool", "probe": "scorecard_refs",
+      "applies_when": ["always"], "mechanism": "tool", "probes": ["ci_scorecard", "scorecard_refs", "ci_workflows"],
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-TOOL"], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-3", "domain": "SUP", "section": "Audit your dependency tree for redundancy", "type": "practice", "min_tier": "foundation",
       "capability": "Audit the dependency tree for redundant/overlapping libraries",
       "implementation": "Point a frontier model at your lockfile and ask which dependencies overlap and what migration would look like — this is typically a one-hour exercise that surfaces consolidation worth doing.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "lockfile",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["lockfile"],
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-TOOL"], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-4", "domain": "SUP", "section": "Narrow remediation with reachability analysis", "type": "practice", "min_tier": "enterprise",
       "capability": "Use reachability analysis to remediate only exploitable vulnerabilities",
       "implementation": "Evaluate the reachability of vulnerable code so you remediate the smallest set that actually matters. Combine this with continuous delivery pipelines that run regression tests on updates, so you can deploy patches quickly with confidence you haven't broken anything.",
-      "applies_when": ["always"], "mechanism": "tool", "probe": null,
+      "applies_when": ["always"], "mechanism": "tool", "probes": [], "no_probe": "external-tool",
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-TOOL"], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-5", "domain": "SUP", "section": "Cryptographic signing", "type": "practice", "min_tier": "enterprise",
       "capability": "Cryptographically sign models and software with runtime verification",
       "implementation": "Sign models and software at every stage through production deployment. Signatures verified only at deployment might not catch subsequent tampering. Runtime verification confirms ongoing integrity.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "signing_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["signing_refs"],
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-MODEL", "THR-RUGPULL"], "disqualified_by": []
     },
     {
       "id": "ZT-SUP-6", "domain": "SUP", "section": "Vendor assessments", "type": "practice", "min_tier": "foundation",
       "capability": "Assess the security practices of tool/model providers before adoption",
       "implementation": "Review security practices of tool providers before adoption. Assess update mechanisms for supply chain risk and consider provider incident history and vulnerability response capabilities. Validate components at runtime to detect post-deployment tampering. Your third-party risk management process should explicitly ask suppliers how they are preparing for AI-accelerated exploit timelines and whether they are scanning their own code.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#phase-2-manage-supply-chain-risks", "threats": ["THR-SUPPLY-TOOL", "THR-RUGPULL"], "disqualified_by": []
     },
     {
       "id": "ZT-BND-1", "domain": "BND", "section": "Approved/prohibited actions", "type": "practice", "min_tier": "foundation",
       "capability": "Document and enforce approved and prohibited agent actions at a granular level",
       "implementation": "Document what actions are permitted or denied. Rather than leaving this implicit, write it down. You need to be able to implement this at a granular enforcement level. It's one thing to tell an agent \"Don't do this\", it's another to prohibit that action through permissions.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "tool_permissions",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["tool_permissions"],
       "paper_anchor": "#phase-3-define-agent-boundaries", "threats": ["THR-TOOLCHAIN"], "disqualified_by": []
     },
     {
       "id": "ZT-BND-2", "domain": "BND", "section": "Escalation triggers", "type": "practice", "min_tier": "foundation",
       "capability": "Define escalation triggers that require human review before proceeding",
       "implementation": "Escalation triggers identify what requires human review before proceeding. High-value transactions, access to sensitive data categories, or communications with external parties might all require approval. Define thresholds that balance security against operational efficiency.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "hitl_refs",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["hitl_refs"],
       "paper_anchor": "#phase-3-define-agent-boundaries", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-BND-3", "domain": "BND", "section": "Identify the blast radius", "type": "practice", "min_tier": "foundation",
       "capability": "Identify the effective blast radius and apply the impossible-vs-tedious test",
       "implementation": "With the approved actions, prohibited actions, escalation triggers, and scope limits in place, identify the effective blast radius. Apply the \"impossible vs. tedious\" test here. If your containment plan relies on friction — the attacker would have to make a lot of requests, or would have to bypass several rate limits — assume it will fail. If the current risk level is still unacceptable, adjust the previous settings to further restrict what the agent is capable of doing.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#phase-3-define-agent-boundaries", "threats": ["THR-RESOURCE"], "disqualified_by": ["AP-FRICTION"]
     },
     {
       "id": "ZT-PIJ-1", "domain": "PIJ", "section": "Input isolation", "type": "practice", "min_tier": "foundation",
       "capability": "Treat all natural-language inputs as untrusted and isolate them (spotlighting)",
       "implementation": "Input isolation treats all natural-language inputs as untrusted. User-provided text, uploaded documents, and retrieved content pass through validation before influencing agent behavior. Microsoft's Spotlighting technique reduces indirect injection attack success from over 50% to under 2% by clearly delimiting untrusted content.",
-      "applies_when": ["untrusted_input", "internet_reachable"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["untrusted_input", "internet_reachable"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#phase-4-defend-against-prompt-injection", "threats": ["THR-PINJ-DIRECT", "THR-PINJ-INDIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-PIJ-2", "domain": "PIJ", "section": "Constitutional classifiers", "type": "practice", "min_tier": "enterprise",
       "capability": "Add a constitutional-classifier detection layer over prompts and responses",
       "implementation": "Constitutional classifiers provide an additional detection layer. These AI-based systems scan prompts and responses for manipulation attempts. Anthropic's approach blocked 95% of jailbreak attempts in testing with minimal increase in over-refusal rates.",
-      "applies_when": ["untrusted_input", "internet_reachable"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["untrusted_input", "internet_reachable"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#phase-4-defend-against-prompt-injection", "threats": ["THR-PINJ-DIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-PIJ-3", "domain": "PIJ", "section": "Limit attack surfaces", "type": "practice", "min_tier": "foundation",
       "capability": "Limit who and what can interact with the agentic system",
       "implementation": "While a traditional security technique, reducing the attack surface is one of the most effective ways to mitigate prompt injection. Limit who or what can interact with the agentic system. If the system can be limited to trusted personnel and resources, the ability for a malicious actor to hijack your system will be severely limited.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#phase-4-defend-against-prompt-injection", "threats": ["THR-PINJ-DIRECT", "THR-PINJ-INDIRECT"], "disqualified_by": []
     },
     {
       "id": "ZT-TOOL-1", "domain": "TOOL", "section": "Tool allow-listing", "type": "practice", "min_tier": "foundation",
       "capability": "Allow-list approved tools per agent function with deny-by-default, enforced both in-agent and out-of-agent via tool authentication",
       "implementation": "Tool allow-listing restricts agents to approved tools. Rather than permitting any tool that becomes available, maintain explicit lists of permitted tools per agent function. Further, using our deny-by-default approach, reject invocations of unlisted tools. The easiest way to do this is to require authentication for tools: certificate-based authentication on an API interface, or short-lived tokens bound to the calling agent's identity. Static API keys are not acceptable for tool authentication, even at Foundation.",
-      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probe": "mcp_config",
+      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probes": ["mcp_config"],
       "paper_anchor": "#phase-5-secure-tool-access", "threats": ["THR-TOOL-POISON", "THR-RUGPULL", "THR-TOOLCHAIN"], "disqualified_by": ["AP-STATIC-KEY"]
     },
     {
       "id": "ZT-TOOL-2", "domain": "TOOL", "section": "Capability restrictions", "type": "practice", "min_tier": "foundation",
       "capability": "Restrict what each permitted tool is allowed to do",
       "implementation": "Limit what permitted tools can do. An email tool might be restricted to reading, with send capability requiring separate authorization. A database tool might permit queries but prohibit schema changes. In larger enterprise services, such as Active Directory, this typically takes the form of role-based access controls (RBAC) on the provisioned account.",
-      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probe": "tool_permissions",
+      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probes": ["tool_permissions"],
       "paper_anchor": "#phase-5-secure-tool-access", "threats": ["THR-TOOLCHAIN"], "disqualified_by": []
     },
     {
       "id": "ZT-TOOL-3", "domain": "TOOL", "section": "Parameter validation", "type": "practice", "min_tier": "foundation",
       "capability": "Validate tool call arguments before execution, on both agent and tool side",
       "implementation": "Validate tool call arguments before execution. Input validation applies to tool parameters just as it does to user input. Reject parameters that exceed expected ranges or contain suspicious content. Parameter validation can, and should, happen on both the agent side and the tool side.",
-      "applies_when": ["uses_tools"], "mechanism": "code-inspection", "probe": "input_validation_refs",
+      "applies_when": ["uses_tools"], "mechanism": "code-inspection", "probes": ["input_validation_refs"],
       "paper_anchor": "#phase-5-secure-tool-access", "threats": ["THR-TOOL-POISON"], "disqualified_by": []
     },
     {
       "id": "ZT-TOOL-4", "domain": "TOOL", "section": "Sandbox execution", "type": "practice", "min_tier": "enterprise",
       "capability": "Sandbox tool execution and add rate limiting / circuit breakers for resource exhaustion",
       "implementation": "Sandboxed execution provides containment when tools behave unexpectedly. Container sandboxes and/or microVMs with restricted network access, limited file system mounts, and syscall filtering contain the impact of compromised tools. Where possible, implement circuit breakers that halt tool execution when usage exceeds defined thresholds. Remember that rate limits are friction, not barriers: they buy time but do not stop a determined agentic attacker.",
-      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probe": "sandbox_refs",
+      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probes": ["sandbox_refs"],
       "paper_anchor": "#phase-5-secure-tool-access", "threats": ["THR-RESOURCE"], "disqualified_by": ["AP-FRICTION"]
     },
     {
       "id": "ZT-TOOL-5", "domain": "TOOL", "section": "Approval escalation", "type": "practice", "min_tier": "foundation",
       "capability": "Pause high-risk tool invocations for human review with clear action descriptions and logged decisions",
       "implementation": "Just like the escalation triggers discussed earlier, we apply the same controls to high-risk tool invocations, requiring them to pause for human review. Ensure you display clear descriptions of intended actions and log approval decisions.",
-      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probe": "hitl_refs",
+      "applies_when": ["uses_tools"], "mechanism": "hybrid", "probes": ["hitl_refs"],
       "paper_anchor": "#phase-5-secure-tool-access", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-CRED-1", "domain": "CRED", "section": "Credential isolation", "type": "practice", "min_tier": "foundation",
       "capability": "Give each agent instance unique credentials, never shared, injected at runtime from a secrets manager",
       "implementation": "Credential isolation ensures each agent instance has unique credentials. When agents share credentials, a single theft grants attackers the combined access of every agent using that secret, and revoking that credential disrupts all of them. Per-agent credentials contain this blast radius while enabling granular access control and accurate incident investigation. Credentials should never appear in code or configuration files; inject them at runtime from secrets management systems that log access and support emergency revocation.",
-      "applies_when": ["always"], "mechanism": "hybrid", "probe": "secrets_in_code",
+      "applies_when": ["always"], "mechanism": "hybrid", "probes": ["secrets_in_code"],
       "paper_anchor": "#phase-6-protect-agent-credentials", "threats": ["THR-MEM-PRIV"], "disqualified_by": ["AP-SHARED-CRED", "AP-EMBEDDED-CRED", "AP-STATIC-KEY"]
     },
     {
       "id": "ZT-CRED-2", "domain": "CRED", "section": "Explicit trust boundaries", "type": "practice", "min_tier": "foundation",
       "capability": "Verify identity and authorization of other agents before accepting delegated tasks",
       "implementation": "Multi-agent systems require explicit trust boundaries. Agents should verify the identity and authorization of other agents before accepting delegated tasks. Implement authorization checks at each step of multi-agent workflows, rather than trusting that the initiating agent had appropriate permissions. Where possible, log all inter-agent communications and flag unusual delegation patterns for review.",
-      "applies_when": ["multi_agent"], "mechanism": "code-inspection", "probe": "subagent_refs",
+      "applies_when": ["multi_agent"], "mechanism": "code-inspection", "probes": ["subagent_refs"],
       "paper_anchor": "#phase-6-protect-agent-credentials", "threats": ["THR-CONFUSED-DEPUTY", "THR-PRIV-UNSCOPED"], "disqualified_by": []
     },
     {
       "id": "ZT-MEM-1", "domain": "MEM", "section": "Memory isolation", "type": "practice", "min_tier": "foundation",
       "capability": "Enforce strict memory boundaries between sessions and users",
       "implementation": "Memory isolation enforces strict boundaries between sessions and users. Without these boundaries, poisoned context from one conversation can influence future interactions, and a compromised session can access data from previous ones. Session isolation ensures that information from one conversation cannot affect another, limiting the persistence of any successful poisoning attempt.",
-      "applies_when": ["persistent_memory"], "mechanism": "code-inspection", "probe": "memory_store_refs",
+      "applies_when": ["persistent_memory"], "mechanism": "code-inspection", "probes": ["memory_store_refs"],
       "paper_anchor": "#phase-7-safeguard-agent-memory", "threats": ["THR-MEM-POISON", "THR-SHARED-CTX"], "disqualified_by": []
     },
     {
       "id": "ZT-MEM-2", "domain": "MEM", "section": "Context integrity validation", "type": "practice", "min_tier": "enterprise",
       "capability": "Validate persisted context integrity at every retrieval, with source attribution and tamper-resistant hashes",
       "implementation": "Implement integrity validation at every retrieval, not just at storage time. Tag each memory element with its source and the conditions under which it was added. Store hashes in tamper-resistant logs separate from the memory content itself. When validation fails, reject the suspect context and alert security teams rather than allowing potentially poisoned memories to proceed.",
-      "applies_when": ["persistent_memory"], "mechanism": "code-inspection", "probe": null,
+      "applies_when": ["persistent_memory"], "mechanism": "code-inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#phase-7-safeguard-agent-memory", "threats": ["THR-MEM-POISON", "THR-RAG-POISON"], "disqualified_by": []
     },
     {
       "id": "ZT-MEM-3", "domain": "MEM", "section": "Context retention policies", "type": "practice", "min_tier": "foundation",
       "capability": "Apply time-to-live and expiry to sensitive/unverified context, with versioned stores for rollback",
       "implementation": "Retention policies limit how long sensitive context persists. By applying time-to-live values and automatically expiring unverified memory, you'll prevent poisoned content from remaining active indefinitely. Shorter retention periods for high-risk context such as external inputs or unverified tool outputs reduce exposure without disrupting core operational data.",
-      "applies_when": ["persistent_memory"], "mechanism": "hybrid", "probe": "memory_ttl_refs",
+      "applies_when": ["persistent_memory"], "mechanism": "hybrid", "probes": ["memory_ttl_refs"],
       "paper_anchor": "#phase-7-safeguard-agent-memory", "threats": ["THR-MEM-POISON", "THR-SHARED-CTX"], "disqualified_by": []
     },
     {
       "id": "ZT-MEA-1", "domain": "MEA", "section": "Dwell time and coverage", "type": "practice", "min_tier": "foundation",
       "capability": "Instrument dwell time and alert coverage before anything else",
       "implementation": "Instrument dwell time (anomaly occurrence to human awareness) and coverage (fraction of alerts investigated) before anything else. These are the two metrics AI automation has the greatest leverage to move, and they matter most when exploit windows shorten.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#phase-8-measure-what-matters", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MEA-2", "domain": "MEA", "section": "Detection speed", "type": "practice", "min_tier": "foundation",
       "capability": "Measure detection speed from anomaly occurrence to human awareness; target within an hour for critical systems",
       "implementation": "Detection speed measures how quickly your team becomes aware when an agent behaves unexpectedly. The difference between minutes and days translates directly to damage contained. Target detection within an hour for critical systems. Measure from anomaly occurrence to human awareness.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#phase-8-measure-what-matters", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MEA-3", "domain": "MEA", "section": "Explainability", "type": "practice", "min_tier": "enterprise",
       "capability": "Be able to trace any agent action back to its triggering input and explain the response",
       "implementation": "Decision explainability asks whether you can trace any agent action back to its triggering input and explain why the agent chose that response. For regulated industries handling financial, health, or personal data, this explainability is not optional. It enables compliance demonstration, incident investigation, and customer trust.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#phase-8-measure-what-matters", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-MEA-4", "domain": "MEA", "section": "Behavior", "type": "practice", "min_tier": "enterprise",
       "capability": "Track behavioral conformance against baselines and flag drift",
       "implementation": "Behavioral conformance tracks whether agent actions align with intended policies and expected patterns. Establish behavioral baselines during controlled deployment and measure drift over time. Define acceptable variance thresholds and flag deviations for review. Continuous behavioral monitoring catches subtle compromises that evade rule-based detection, such as gradual drift from memory poisoning or slow-acting supply chain attacks.",
-      "applies_when": ["always"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["always"], "mechanism": "inspection", "probes": [], "no_probe": "runtime",
       "paper_anchor": "#phase-8-measure-what-matters", "threats": ["THR-MEM-POISON", "THR-SUPPLY-MODEL"], "disqualified_by": []
     },
     {
       "id": "ZT-DEF-1", "domain": "DEF", "section": "Put a model at the front of your alert queue", "type": "practice", "min_tier": "foundation",
       "capability": "Give every inbound alert an automated first-pass investigation before a human sees it",
       "implementation": "Every inbound alert should get an automated first-pass investigation before a human sees it. A triage agent with read-only access to your SIEM and a well-scoped set of query tools can direct analyst attention to the alerts that most need human judgement.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#put-a-model-at-the-front-of-your-alert-queue", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-DEF-2", "domain": "DEF", "section": "Map detection coverage against MITRE ATT&CK", "type": "practice", "min_tier": "enterprise",
       "capability": "Map detection coverage against MITRE ATT&CK, prioritizing lateral movement and credential access",
       "implementation": "MITRE ATT&CK provides a standard vocabulary of attacker techniques that most detection tools already use. Knowing which techniques you can detect, and which you can't, is more useful than a general goal to \"improve detection.\" Prioritize coverage for lateral movement and credential access. These are where AI-accelerated attackers will get the most leverage from compromised agent identities.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#map-detection-coverage-against-mitre-attck", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-DEF-3", "domain": "DEF", "section": "Run a tabletop for five simultaneous incidents", "type": "practice", "min_tier": "enterprise",
       "capability": "Rehearse an order-of-magnitude increase in simultaneous incidents",
       "implementation": "The standard tabletop exercise assumes one critical CVE with a working exploit hits on a Monday. Run the version where five hit in the same week. Intake, triage, and remediation tracking should scale accordingly. Plan for an order-of-magnitude increase in finding volume and rehearse it before it happens.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#run-a-tabletop-for-five-simultaneous-incidents-not-one", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-DEF-4", "domain": "DEF", "section": "Establish emergency change procedures in advance", "type": "practice", "min_tier": "foundation",
       "capability": "Pre-authorize emergency containment and change procedures",
       "implementation": "A two-week change-approval cycle for production patches is itself a security risk. The same applies to emergency containment actions: taking a service offline, rotating a credential, blocking a network path. Decide in advance who can authorize these, how fast they can be authorized, and what evidence is required. Practice the authorization path so it is not improvised during an incident.",
-      "applies_when": ["always"], "mechanism": "governance-doc", "probe": null,
+      "applies_when": ["always"], "mechanism": "governance-doc", "probes": [], "no_probe": "document",
       "paper_anchor": "#establish-emergency-change-procedures-in-advance", "threats": [], "disqualified_by": []
     },
     {
       "id": "ZT-DEF-5", "domain": "DEF", "section": "Trust through verification for defensive agents", "type": "practice", "min_tier": "enterprise",
       "capability": "Apply Zero Trust to defensive/SOAR agents: verified integrity, limited blast radius, clear escalation paths",
       "implementation": "Agentic SOAR capabilities are powerful, and their blast radius can be significant. Organizations should not blindly trust defensive automation any more than they trust other autonomous systems. Verified integrity ensures agentic SOAR systems have not been compromised. Limited blast radius constrains what defensive agents can do. Clear escalation paths ensure humans remain informed and in control.",
-      "applies_when": ["defensive_agent"], "mechanism": "inspection", "probe": null,
+      "applies_when": ["defensive_agent"], "mechanism": "inspection", "probes": [], "no_probe": "design",
       "paper_anchor": "#trust-through-verification-for-defensive-agents", "threats": [], "disqualified_by": []
     }
   ]

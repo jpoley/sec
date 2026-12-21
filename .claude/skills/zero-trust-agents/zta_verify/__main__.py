@@ -1,4 +1,6 @@
-from zta_verify import main
+import sys
+
+from zta_verify.cli import main
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

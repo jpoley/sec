@@ -1,6 +1,6 @@
 [project]
 name = "asvs-verify"
-dynamic = ["version"]
+version = "0.2.0"       # keep equal to asvs_verify.__version__ (tested)
 description = "OWASP ASVS 5.0 scoping and attestation checker. Provides the `asvs` command."
 requires-python = ">=3.10"
 # Standard library only. Keep this list empty.
@@ -15,9 +15,6 @@ dev = ["pytest>=8"]
 [build-system]
 requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
-
-[tool.hatch.version]
-path = "asvs_verify/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["asvs_verify"]

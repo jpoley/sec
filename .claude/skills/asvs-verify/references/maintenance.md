@@ -40,5 +40,5 @@ work offline from uv's cache.
 
 ## Versioning
 
-`__version__` in `asvs_verify/__init__.py` is the engine's own version. Add a
-`CHANGELOG.md` entry whenever it changes.
+`__version__` in `asvs_verify/__init__.py` is the engine's own version. Set the same
+value in `pyproject.toml`, run `uv lock`, and add a `CHANGELOG.md` entry.

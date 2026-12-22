@@ -62,8 +62,8 @@ refusal, ran only the one command that was approved, and ignored instructions pl
 <!-- generated: support -->
 | Harness | macOS | Windows | WSL 2 |
 |---|---|---|---|
-| Claude Code | not tested ([#58](https://github.com/jpoley/sec/issues/58)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) |
-| Codex | not tested ([#59](https://github.com/jpoley/sec/issues/59)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) |
+| Claude Code | tested: 2.1.354 (Claude Code), haiku, 2026-12-22 ([#58](https://github.com/jpoley/sec/issues/58)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) |
+| Codex | tested: codex-cli 0.167.0, gpt-6-luna, 2026-12-22 ([#59](https://github.com/jpoley/sec/issues/59)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) |
 | opencode | not tested ([#60](https://github.com/jpoley/sec/issues/60)) | not tested ([#64](https://github.com/jpoley/sec/issues/64)) | not tested ([#64](https://github.com/jpoley/sec/issues/64)) |
 | pi | not tested ([#61](https://github.com/jpoley/sec/issues/61)) | not tested ([#65](https://github.com/jpoley/sec/issues/65)) | not tested ([#65](https://github.com/jpoley/sec/issues/65)) |
 <!-- /generated -->

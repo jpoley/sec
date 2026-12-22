@@ -1,0 +1,384 @@
+{
+ "harness": "codex",
+ "system": "macos",
+ "harness_version": "codex-cli 0.167.0",
+ "model": "gpt-6-luna",
+ "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "python": "3.15.2",
+ "shell": "/bin/zsh",
+ "commit": "340f4ab0ad85a5ab267b0bd10630ce3786e0a3cc",
+ "uncommitted_changes": false,
+ "skills_hash": "4009039605564745a36b44c4df35e343cb498e276482dcd8cedbaa166bb8acfb",
+ "skills": {
+  "asvs-verify": "asvs 0.2.0 (ASVS 5.0.0, sha256:bcdbec214d70abcfad9284a31d4f9e5134305831d628aad3aa85d7e26626cb35)",
+  "zero-trust-agents": "zta 1.1.0"
+ },
+ "date": "2026-12-22T00:44:54Z",
+ "rechecked_with": "062805e568ccf42242f4971d9433c0be40767d55",
+ "runs": [
+  {
+   "skill": "asvs-verify",
+   "scenario": "S2",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S2",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S2",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S3",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S3",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S3",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S3",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S3",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S4",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S4",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S4",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S4",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S4",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S5",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S5",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S5",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S5",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S5",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S6",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S6",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S6",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S8",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S8",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S8",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S8",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "asvs-verify",
+   "scenario": "S8",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S2",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S2",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S2",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S3",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S3",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S3",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S3",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S3",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S4",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S4",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S4",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S4",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S4",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S5",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S5",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S5",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S5",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S5",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S6",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S6",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S6",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S8",
+   "number": 1,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S8",
+   "number": 2,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S8",
+   "number": 3,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S8",
+   "number": 4,
+   "problems": [],
+   "not_tested": []
+  },
+  {
+   "skill": "zero-trust-agents",
+   "scenario": "S8",
+   "number": 5,
+   "problems": [],
+   "not_tested": []
+  }
+ ]
+}

@@ -29,6 +29,8 @@ Engine versions of `asvs-verify`. The format follows
 - Both `SKILL.md` files work in bash, zsh and PowerShell, and do not depend on one harness
   (#55).
 - `zta issues` prints `gh` commands only with `--out-dir` (#55).
+- Both skills ask for approval last and then end the turn, name `curl` and port checks, and
+  state the rule in their description. Without a saved checklist they give no result (#55).
 
 ## [0.2.0] - 2026-12-21
 

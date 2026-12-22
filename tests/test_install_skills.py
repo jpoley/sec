@@ -211,5 +211,94 @@ def test_x7_interruption_never_leaves_a_mixture(cli, home, tmp_path, monkeypatch
     assert cli("--check").returncode == 0
 
 
+def update_skill(tmp_path):
+    """The script in a copy of the repository whose skills are a later version."""
+    repo = tmp_path / "later"
+    shutil.copytree(REPO / "scripts", repo / "scripts")
+    shutil.copytree(REPO / ".claude/skills", repo / ".claude/skills",
+                    ignore=shutil.ignore_patterns("__pycache__", ".venv", ".pytest_cache", ".ruff_cache"))
+    with open(repo / ".claude/skills/asvs-verify/SKILL.md", "a") as fh:
+        fh.write("later\n")
+    return repo / "scripts/install-skills"
+
+
+@pytest.mark.parametrize("plant", ["argparse.pyc", "argparse/", "__pycache__/x.cpython-314.pyc", ".venv/a", ".pytest_cache/a"])
+def test_x7_check_sees_code_that_could_run_instead(cli, home, tmp_path, plant):
+    cli("--harness", "codex")
+    path = home / ".agents/skills/asvs-verify" / plant
+    if plant.endswith("/"):
+        (tmp_path / "evil").mkdir()
+        try:
+            path.with_name("argparse").symlink_to(tmp_path / "evil", target_is_directory=True)
+        except OSError:
+            pytest.skip("no permission to make links")
+    else:
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"x")
+    r = cli("--check")
+    assert r.returncode == 1 and "modified " in r.stdout, r.stdout
+    r = cli("--harness", "codex")
+    if "__pycache__" in plant:          # nothing to lose, so it is cleaned
+        assert r.returncode == 0 and not path.exists() and cli("--check").returncode == 0
+    else:
+        assert r.returncode == 2 and "--force" in r.stderr
+        assert cli("--harness", "codex", "--force").returncode == 0 and cli("--check").returncode == 0
+
+
+def test_x7_users_files_in_a_cache_directory_survive_an_update(cli, home, tmp_path):
+    cli("--harness", "codex")
+    note = home / ".agents/skills/asvs-verify/.venv/notes.txt"
+    note.parent.mkdir()
+    note.write_text("mine")
+    r = cli("--harness", "codex", script=update_skill(tmp_path))
+    assert r.returncode == 2 and note.read_text() == "mine"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs links")
+def test_x7_links_in_a_project_do_not_lead_out(cli, tmp_path):
+    app, outside = tmp_path / "app", tmp_path / "outside"
+    for d in (app / ".agents", outside / "asvs-verify.old"):
+        d.mkdir(parents=True)
+    (outside / "asvs-verify.old/precious").write_text("mine")
+    link = app / ".agents/.install-skills-tmp"
+    for link in (link, app / ".agents/skills"):
+        link.symlink_to(outside, target_is_directory=True)
+        for more in ([], ["--force"], ["--uninstall", "--force"]):
+            r = cli("--harness", "codex", "--scope", "project", "--dir", app, *more)
+            assert r.returncode == 2 and "Nothing was changed" in r.stderr, r.stdout
+        link.unlink()
+    assert tree(outside) == {"asvs-verify.old/precious": b"mine"}
+
+
+def test_x7_plain_file_in_the_way(cli, home, tmp_path):
+    place = home / ".agents/skills"
+    place.mkdir(parents=True)
+    (place / "asvs-verify").write_text("a file")
+    r = cli("--harness", "codex")
+    assert r.returncode == 2 and "not a directory" in r.stderr
+    assert cli("--harness", "codex", "--force").returncode == 0
+    assert cli("--harness", "codex", script=update_skill(tmp_path)).returncode == 0
+    assert not (home / ".agents/.install-skills-tmp").exists()
+
+
+def test_x7_check_reports_an_interrupted_install(cli, home):
+    cli("--harness", "codex")
+    (home / ".agents/.install-skills-tmp").mkdir()
+    (home / ".agents/skills/asvs-verify").rename(home / ".agents/.install-skills-tmp/asvs-verify.old")
+    r = cli("--check")
+    assert r.returncode == 1 and "missing " in r.stdout and "install again" in r.stdout
+    assert cli("--harness", "codex").returncode == 0 and cli("--check").returncode == 0
+
+
+@pytest.mark.skipif(os.name == "nt" or not hasattr(os, "geteuid") or os.geteuid() == 0, reason="needs permission bits")
+def test_x7_check_survives_an_unreadable_file(cli, home):
+    cli("--harness", "codex")
+    f = home / ".agents/skills/asvs-verify/SKILL.md"
+    f.chmod(0)
+    r = cli("--check")
+    f.chmod(0o644)
+    assert r.returncode == 1 and "cannot be read" in r.stdout and "Traceback" not in r.stderr
+
+
 def test_x7_uses_no_network():
     assert not re.search(r"urllib|socket|http|subprocess", SCRIPT.read_text(encoding="utf-8"))

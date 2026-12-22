@@ -345,4 +345,9 @@ def main(argv=None):
     except BrokenPipeError:
         sys.stderr.close()
         return 1
+    except KeyboardInterrupt:
+        return 130
+    except Exception as e:      # never let a bug look like a result
+        print(f"error: internal error ({type(e).__name__})", file=sys.stderr)
+        return 2
     return 0

@@ -1,5 +1,6 @@
 """Cross-platform behaviour (issues 51 to 55, here x2 to x6): Windows, macOS and Linux alike."""
 import ast
+import html
 import json
 import os
 import re
@@ -221,19 +222,61 @@ def test_x5_link_detection(tmp_path):
     assert hostos.is_link(tmp_path / "link") and not hostos.is_link(tmp_path / "real")
 
 
-@pytest.mark.parametrize("disk", ["marks everything executable", "keeps modes"])
-def test_x5_file_modes_count_only_where_they_mean_something(repo, disk):
-    """From WSL, every file on a Windows disk is executable. That is not a local change."""
+MOUNTS = r"""/dev/sdc / ext4 rw,relatime 0 0
+C:\134 /mnt/c 9p rw,noatime,aname=drvfs;path=C:\134;uid=0;gid=0;symlinkroot=/mnt/ 0 0
+D:\134 /mnt/d 9p rw,noatime,aname=drvfs;path=D:\134;metadata;uid=0 0 0
+host /vm 9p rw,trans=virtio 0 0
+E:\134 /mnt/my\040disk drvfs rw 0 0
+"""
+
+
+@pytest.mark.parametrize("folder, keeps", [("/home/x", True), ("/mnt/c/app", False), ("/mnt/c", False), ("/mnt/cd", True),
+                                           ("/mnt/d/app", True), ("/vm/app", True), ("/mnt/my disk/a", False)])
+def test_x5_disks_without_file_modes(tmp_path, folder, keeps):
+    if not WINDOWS:
+        (tmp_path / "mounts").write_text(MOUNTS)
+        assert hostos.keeps_file_modes(folder, tmp_path / "mounts") is keeps
+    assert hostos.keeps_file_modes(tmp_path, tmp_path / "no such file") is not WINDOWS
+
+
+def test_x5_target_cannot_hide_a_mode_change(repo):
     from zta_verify.gitstate import git_state
-    if WINDOWS:
-        assert not hostos.keeps_file_modes(repo / ".git") and git_state(repo)[1] is False
-        return
-    (repo / "a.py").chmod(0o755)
-    (repo / ".git/HEAD").chmod(0o755 if disk.startswith("marks") else 0o644)
-    if bool((repo / ".git/HEAD").stat().st_mode & 0o100) == disk.startswith("marks"):     # chmod works on this disk
-        assert git_state(repo)[1] is (disk == "keeps modes")
+    assert git_state(repo)[1] is False
+    if hostos.keeps_file_modes(repo):
+        (repo / ".git/HEAD").chmod(0o755)
+        (repo / "a.py").chmod(0o755)
+        assert git_state(repo)[1] is True
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_x5_target_cannot_hide_a_change_with_index_flags(repo, flag):
+    from zta_verify.gitstate import git_state
+    git(repo, "update-index", flag, "a.py")
+    assert git_state(repo)[1] is False
+    before = (repo / ".git/index").read_bytes()
     (repo / "a.py").write_bytes(b"x = 9\ny = 2\n")
-    assert git_state(repo)[1] is True, "a changed file still counts"
+    assert git(repo, "status", "--porcelain") == "", "control: git itself is fooled"
+    assert git_state(repo)[1] is True and (repo / ".git/index").read_bytes() == before
+
+
+def test_x5_files_left_out_by_a_sparse_checkout_are_not_changes(repo):
+    from zta_verify.gitstate import git_state
+    git(repo, "update-index", "--skip-worktree", "a.py")
+    (repo / "a.py").unlink()
+    assert git_state(repo)[1] is False
+
+
+@pytest.mark.parametrize("damage", ["shared index", "index", "head"])
+def test_x5_damaged_git_directory_is_one_error(repo, tmp_path, damage):
+    if damage == "shared index":
+        (repo / ".git/sharedindex.x").mkdir()
+    elif damage == "index":
+        (repo / ".git/index").unlink()
+        (repo / ".git/index").mkdir()
+    else:
+        (repo / ".git/HEAD").write_text("garbage\n")
+    # The error names the target, not the user's own checklist.
+    cli(*read_git_args(repo), cwd=tmp_path).fails(*([] if damage == "head" else ["target's git directory"]))
 
 
 @pytest.mark.parametrize("name", ["NUL", "nul.txt", "a/CON", "com1.log", "a.py:secret", "C:x.py", "LPT9", "aux ", "COM\u00b9"])
@@ -403,6 +446,24 @@ def test_x6_issue_files_are_not_overwritten(make, tmp_path):
     assert "ZT-IDN-1F" in (d / "ZT-IDN-1F.md").read_text(encoding="utf-8")
     c("issues", "--out-dir", tmp_path / "it's").fails("quotes")
     assert not (tmp_path / "it's").exists() and "gh issue create" not in c("issues").ok().out
+
+
+def test_x6_issue_files_never_follow_links(make, tmp_path):
+    c, d, victim = make(*F, "--domain", "IDN"), tmp_path / "app_dir", tmp_path / "victim"
+    d.mkdir()
+    victim.write_text("precious")
+    (d / "ZT-IDN-1F.md").symlink_to(victim)
+    c("issues", "--out-dir", d).fails("--force")
+    out = c("issues", "--out-dir", d, "--force").ok().out
+    assert victim.read_text() == "precious" and not (d / "ZT-IDN-1F.md").is_symlink()
+    assert "app_dir" in html.unescape(out).split("Read it before")[0]
+    (d / "ZT-IDN-2F.md").unlink()
+    (d / "ZT-IDN-1F.md").unlink()
+    (d / "ZT-IDN-2F.md").symlink_to(tmp_path / "nowhere")
+    c("issues", "--out-dir", d).fails("--force")
+    assert not (d / "ZT-IDN-1F.md").exists(), "it stopped halfway"
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    c("issues", "--out-dir", tmp_path / "loop").fails()
 
 
 def test_x6_row_ids_cannot_choose_the_file(make, tmp_path):

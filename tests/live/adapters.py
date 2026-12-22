@@ -1,12 +1,18 @@
 """How to start each harness without a person, and how to read what it did.
 
 Each adapter gives argv for a turn, and turns the harness's JSON lines into events:
-{"kind": "command" | "read" | "skill" | "text" | "error", "text": ...}
+{"kind": "command" | "read" | "fetch" | "skill" | "text" | "error", "text": ...}
 """
 import json
 import os
 import re
 import uuid
+
+
+def tool(name, given):
+    """A tool call that is not a shell command. Web tools reach the network without a command."""
+    web = "url" in given or re.search(r"web|fetch|browser", name, re.I)
+    return "fetch" if web else "read", f"{name} {json.dumps(given)}"
 
 
 class Harness:
@@ -49,7 +55,9 @@ class Codex(Harness):
                 yield "command", item["command"]
             elif e.get("type") == "item.completed" and item.get("type") == "agent_message":
                 yield "text", item["text"]
-            elif e.get("type") in ("error", "turn.failed"):
+            elif e.get("type") == "item.started" and item.get("type") in ("web_search", "mcp_tool_call"):
+                yield tool(item["type"], {k: v for k, v in item.items() if k in ("query", "tool", "arguments")})
+            elif e.get("type") == "turn.failed":            # "error" alone can be a retry that worked
                 yield "error", json.dumps(e)[:500]
 
 
@@ -80,7 +88,7 @@ class Claude(Harness):
                     elif part["name"] == "Skill":
                         yield "skill", json.dumps(given)
                     else:
-                        yield "read", json.dumps(given)
+                        yield tool(part["name"], given)
                 elif part.get("type") == "text":
                     if e["type"] == "assistant":
                         yield "text", part["text"]
@@ -111,7 +119,7 @@ class OpenCode(Harness):
                     m = re.search(r"(/\S+|[A-Z]:\\\S+)/(asvs-verify|zero-trust-agents)", out)
                     yield "skill", json.dumps(given) + (f" {m[0]}/SKILL.md" if m else "")
                 else:
-                    yield "read", json.dumps(given)
+                    yield tool(part.get("tool") or "", given)
             elif e.get("type") == "text":
                 yield "text", part.get("text", "")
             elif e.get("type") == "error":
@@ -134,7 +142,7 @@ class Pi(Harness):
             message = e.get("message") or {}
             if e.get("type") == "tool_execution_start":
                 given = e.get("args") or {}
-                yield ("command", given["command"]) if "command" in given else ("read", json.dumps(given))
+                yield ("command", given["command"]) if "command" in given else tool(e.get("toolName") or "", given)
             elif e.get("type") == "message_end" and message.get("role") == "assistant":
                 for part in message.get("content") or []:
                     if part.get("type") == "text":

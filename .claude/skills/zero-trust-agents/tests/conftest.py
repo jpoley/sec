@@ -63,6 +63,7 @@ class Result:
     def fails(self, *needles):
         """A clean refusal: exit 2 and one `error:` line."""
         assert self.code == 2 and self.err.startswith("error:") and self.err.count("\n") == 1, (self.out, self.err)
+        assert "internal error" not in self.err
         for n in needles:
             assert n in self.err, self.err
         return self

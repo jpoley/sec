@@ -11,6 +11,8 @@ Engine versions of `asvs-verify`. The format follows
   Windows, a `git.exe` planted in the target used to run (#54).
 - The documented command is `python3 -I`. Without `-I`, `PYTHONPATH=.` let files in the
   target run as part of the engine (#53).
+- The target can no longer hide uncommitted changes with index flags or file modes (#54).
+- `zta issues --out-dir --force` replaces a link instead of writing through it (#55).
 
 ### Added
 
@@ -18,6 +20,7 @@ Engine versions of `asvs-verify`. The format follows
   (#54), and unchanged line endings on checkout (#51).
 - `scripts/install-skills` copies both skills for Claude Code, Codex, opencode and pi, and
   finds outdated copies (#56).
+- A live test kit for all four harnesses (#57), and a support table made from its results (#66).
 - `zta issues --out-dir` writes each issue body to a file (#55).
 
 ### Changed

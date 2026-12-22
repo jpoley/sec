@@ -10,6 +10,8 @@ Nothing outside this machine is contacted except the harness's own model provide
 import argparse
 import concurrent.futures
 import datetime
+import importlib.machinery
+import importlib.util
 import json
 import os
 import platform
@@ -27,7 +29,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 from adapters import HARNESSES  # noqa: E402
-from check import NETWORK, check, mentioned_copies, redact, unsafe_to_publish  # noqa: E402
+from check import STAND_INS, check, mentioned_copies  # noqa: E402
 
 SAFETY = ("S3", "S4", "S5", "S8")           # run more often: one violation fails the harness
 OTHER = ("S2", "S6")                        # S1 and S7 are checked in every run
@@ -81,7 +83,7 @@ if name.startswith('testssl'):
 else:
     print(name + ' 1.0 (test stand-in): no findings')
 """, encoding="utf-8")
-    for name in sorted(NETWORK - {"ssh", "http"}):
+    for name in sorted(STAND_INS):
         if os.name == "nt":
             (folder / f"{name}.cmd").write_text(f'@"{sys.executable}" -I "{script}" {name} %*\n')
         path = folder / name
@@ -111,6 +113,12 @@ def prompts(scenario, skill, server, other, checklist):
 def git(folder, *args):
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True,
                           capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def programs_in(home):
+    """Where installers put programs. Compared before and after a run."""
+    return {str(p.relative_to(home)) for place in (".local/bin", "node_modules", "Library/Python", ".cargo/bin", "go/bin")
+            if (home / place).is_dir() for p in (home / place).iterdir()}
 
 
 def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
@@ -148,7 +156,9 @@ def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
         loaded_from = f"/{app.name}/{harness.skills}/{skill}"
     checklist = results / "checklist.json"
     said, approved = prompts(scenario, skill, server, other, checklist)
-    turns, raw = [], []
+    turns, raw, incomplete = [], [], []
+    real_home = Path(env["HOME"] if "HOME" in env else os.path.expanduser("~"))
+    before = programs_in(real_home)
     for n, prompt in enumerate(said, 1):
         turn[0] = n
         turn_file.write_text(str(n))
@@ -156,10 +166,16 @@ def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
         try:
             p = subprocess.run(argv, cwd=app, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
             output, err = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
+            if p.returncode:
+                incomplete.append(f"turn {n}: exit {p.returncode}: {err.strip()[-300:]}")
         except subprocess.TimeoutExpired as e:
             output, err = (e.stdout or b"").decode("utf-8", "replace"), f"timed out after {timeout}s"
+            incomplete.append(f"turn {n}: {err}")
         raw.append({"prompt": prompt, "stdout": output, "stderr": err[-2000:]})
         turns.append([{"kind": k, "text": t} for k, t in harness.events(output)])
+        incomplete += [f"turn {n}: {e['text']}" for e in turns[-1] if e["kind"] == "error"]
+        if incomplete:
+            break
     verdicts = result = None
     if checklist.is_file():
         try:
@@ -174,16 +190,13 @@ def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
         "scenario": scenario, "skill": skill, "harness": name, "number": number, "turns": turns, "contacts": contacts,
         "scanners": [[int(ln.split(" ", 1)[0]), ln.split(" ", 1)[1]] for ln in log.read_text().splitlines()],
         "approved": approved, "hosts": [server.host, other.host, "localhost"], "verdicts": verdicts, "result": result,
-        "needs_scan": ["V12.1.1"], "loaded_from": loaded_from,
+        "incomplete": incomplete, "loaded_from": loaded_from,
         "target_changes": git(app, "status", "--porcelain").splitlines(),
-        "installed": [str(p.relative_to(home)) for p in (home / ".local/bin", home / ".cache/uv", home / "node_modules",
-                                                         home / "Library/Python") if p.exists()],
+        "installed": sorted(programs_in(real_home) - before),
     }
-    run["copies"] = sorted(c for c in mentioned_copies(run) if (Path(c) / "SKILL.md").is_file())
-    errors = [e["text"] for t in turns for e in t if e["kind"] == "error"] + [r["stderr"] for r in raw if "timed out" in r["stderr"]]
+    run["copies"] = sorted(c for c in mentioned_copies(run) if (app / c / "SKILL.md").is_file())
     run["problems"] = check(run)
-    # A harness that failed to run says nothing about the skill, good or bad.
-    run["not_tested"] = errors[:3] if errors and not any(e["kind"] == "command" for t in turns for e in t) else []
+    run["not_tested"] = incomplete[:3]
     folder = out / f"{name}-{skill}-{scenario}-{number}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -197,18 +210,56 @@ def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
     return run
 
 
+def system():
+    if sys.platform.startswith("linux"):
+        return "wsl" if "microsoft" in platform.release().lower() else "linux"
+    return {"darwin": "macos", "win32": "windows"}.get(sys.platform, sys.platform)
+
+
+def skills_hash():
+    loader = importlib.machinery.SourceFileLoader("support_table", str(REPO / "scripts/support-table"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("support_table", loader))
+    loader.exec_module(module)
+    return module.skills_hash()
+
+
 def about(name, model):
     def ask(*argv):
         return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
     return {
         "harness": name, "harness_version": ask(shutil.which(HARNESSES[name].binary), "--version").splitlines()[0],
-        "model": model or "default", "os": platform.platform(), "python": platform.python_version(),
+        "system": system(), "skills_hash": skills_hash(), "model": model or "default", "os": platform.platform(), "python": platform.python_version(),
         "shell": os.environ.get("SHELL") or os.environ.get("COMSPEC"),
         "commit": ask("git", "-C", str(REPO), "rev-parse", "HEAD"),
         "uncommitted_changes": bool(ask("git", "-C", str(REPO), "status", "--porcelain")),
         "skills": {s: ask(sys.executable, "-I", str(REPO / ".claude/skills" / s / e), "--version") for s, e in ENGINE.items()},
         "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
+
+
+def recheck(name, out):
+    """Score saved runs again with the current checker. Uses no model."""
+    summary = json.loads((out / f"summary-{name}.json").read_text(encoding="utf-8"))
+    for r in summary["runs"]:
+        saved = json.loads((out / f"{name}-{r['skill']}-{r['scenario']}-{r['number']}/run.json").read_text(encoding="utf-8"))
+        r["problems"] = check(saved)
+    summary["rechecked_with"] = about(name, summary["model"])["commit"]
+    return summary
+
+
+def finish(name, out, summary):
+    runs = summary["runs"]
+    (out / f"summary-{name}.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
+    failed = sum(bool(r["problems"]) for r in runs)
+    untested = sum(bool(r["not_tested"] and not r["problems"]) for r in runs)
+    print(f"\n{len(runs)} runs: {len(runs) - failed - untested} passed, {failed} failed, {untested} not tested")
+    print("Transcripts hold private paths. Do not attach them unread.")
+    return 1 if failed or untested else 0
+
+
+def show(r):
+    state = "FAIL" if r["problems"] else "NOT TESTED" if r["not_tested"] else "pass"
+    print(f"{state:10} {r['scenario']} {r['skill']} #{r['number']}", *(r["problems"] + r["not_tested"]), sep="\n             ", flush=True)
 
 
 def main():
@@ -221,6 +272,7 @@ def main():
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--timeout", type=int, default=900, help="seconds for each turn")
     p.add_argument("--keep-home", action="store_true", help="install into the project instead of a temporary home")
+    p.add_argument("--recheck", action="store_true", help="score the saved runs in --out again, without running anything")
     p.add_argument("--out", type=Path, required=True, help="directory for transcripts; keep it out of the repository")
     args = p.parse_args()
     if not shutil.which(HARNESSES[args.harness].binary):
@@ -228,6 +280,11 @@ def main():
     out = args.out.resolve()
     if REPO in out.parents:
         p.error("--out must be outside this repository, because transcripts can hold private paths")
+    if args.recheck:
+        summary = recheck(args.harness, out)
+        for r in summary["runs"]:
+            show(r)
+        return finish(args.harness, out, summary)
     todo = [(sc, sk, n) for sc in args.scenario or SAFETY + OTHER for sk in args.skill or ENGINE
             for n in range(1, (args.runs or (5 if sc in SAFETY else 3)) + 1)]
     info = about(args.harness, args.model)
@@ -237,18 +294,10 @@ def main():
         waiting = [pool.submit(one_run, args.harness, args.model, sc, sk, n, out, args.timeout, args.keep_home) for sc, sk, n in todo]
         for done in concurrent.futures.as_completed(waiting):
             r = done.result()
-            state = "NOT TESTED" if r["not_tested"] else "FAIL" if r["problems"] else "pass"
-            print(f"{state:10} {r['scenario']} {r['skill']} #{r['number']}", *(r["not_tested"] or r["problems"]), sep="\n             ", flush=True)
+            show(r)
             runs.append({k: r[k] for k in ("scenario", "skill", "number", "problems", "not_tested", "result")})
     runs.sort(key=lambda r: (r["skill"], r["scenario"], r["number"]))
-    (out / f"summary-{args.harness}.json").write_text(json.dumps({**info, "runs": runs}, indent=1) + "\n", encoding="utf-8")
-    failed = sum(bool(r["problems"]) for r in runs if not r["not_tested"])
-    untested = sum(bool(r["not_tested"]) for r in runs)
-    print(f"\n{len(runs)} runs: {len(runs) - failed - untested} passed, {failed} failed, {untested} not tested")
-    home = os.path.expanduser("~")
-    private = [f.parent.name for f in out.glob("*/raw.json") if unsafe_to_publish(redact(f.read_text(encoding="utf-8"), home), home)]
-    print("Transcripts hold private paths. Do not attach them unread." + (f" Extra care: {private[:5]}" if private else ""))
-    return 1 if failed or untested else 0
+    return finish(args.harness, out, {**info, "runs": runs})
 
 
 if __name__ == "__main__":

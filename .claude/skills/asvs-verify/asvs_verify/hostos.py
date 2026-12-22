@@ -5,6 +5,7 @@ This file is identical in both skills, because each must work when copied on its
 from __future__ import annotations
 
 import contextlib
+import errno
 import os
 import stat
 import time
@@ -87,7 +88,9 @@ def _windows_lock(path):
             try:
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                 break
-            except OSError:
+            except OSError as e:
+                if e.errno not in (errno.EACCES, errno.EDEADLK):
+                    raise               # this disk cannot lock
                 time.sleep(0.02)
         yield
     finally:
@@ -119,13 +122,29 @@ def find_program(name, avoid):
     return None
 
 
-def keeps_file_modes(git_dir):
-    """False where every file looks executable, such as a Windows disk seen from WSL.
+def keeps_file_modes(folder, mounts="/proc/mounts"):
+    """False where every file looks executable: Windows, and a Windows disk seen from WSL.
 
-    git never makes its own HEAD file executable. Asking the disk avoids asking the
-    repository's configuration, which is untrusted.
+    The system's mount table says so. The target cannot be asked, because it is untrusted
+    and could hide a change by claiming that modes mean nothing.
     """
-    return not WINDOWS and not os.stat(os.path.join(git_dir, "HEAD")).st_mode & 0o100
+    if WINDOWS:
+        return False
+    try:
+        with open(mounts, encoding="utf-8", errors="replace") as fh:
+            rows = [ln.split() for ln in fh]
+    except OSError:
+        return True                     # not Linux
+    folder, best = os.path.realpath(folder), ("", "", "")
+    for row in rows:
+        if len(row) < 4:
+            continue
+        point = row[1].replace("\\040", " ")
+        if (folder + "/").startswith(point.rstrip("/") + "/") and len(point) >= len(best[0]):
+            best = (point, row[2], row[3])
+    _point, kind, options = best
+    windows_disk = kind == "drvfs" or kind in ("9p", "virtiofs") and "drvfs" in options
+    return not windows_disk or "metadata" in options
 
 
 def is_link(path):

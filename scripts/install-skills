@@ -25,7 +25,8 @@ if sys.version_info < (3, 10):
 SOURCE = Path(__file__).resolve().parent.parent / ".claude/skills"
 SKILLS = {"asvs-verify": "asvs.py", "zero-trust-agents": "zta.py"}      # skill -> launcher
 RECORD = ".install-record.json"
-SKIP = {"__pycache__", ".venv", ".pytest_cache", ".ruff_cache", ".DS_Store", RECORD}
+IGNORE = {".DS_Store", RECORD}
+SKIP = {"__pycache__", ".venv", ".pytest_cache", ".ruff_cache", *IGNORE}        # never copied from the source
 INSTALL_TO = {"claude": ".claude/skills", "codex": ".agents/skills",
               "opencode": ".agents/skills", "pi": ".agents/skills"}
 # Every place each harness loads skills from, lowest precedence first where one overrides another.
@@ -41,17 +42,37 @@ class Refused(Exception):
     pass
 
 
-def hashes(folder):
-    """{relative path: sha256} for everything in a skill directory that is not a cache."""
+def is_link(path):
+    """A symbolic link, or a Windows junction, which Python before 3.12 does not call a link."""
+    try:
+        return path.is_symlink() or getattr(os.lstat(path), "st_reparse_tag", 0) == 0xA0000003
+    except OSError:
+        return False
+
+
+def hashes(folder, skip=IGNORE):
+    """{relative path: sha256} for everything in a directory. A link counts as a link, and is not followed."""
     out = {}
-    for root, dirs, names in os.walk(folder):
-        dirs[:] = [d for d in dirs if d not in SKIP]
-        for name in names:
-            if name not in SKIP and not name.endswith(".pyc"):
+    def failed(err):
+        raise err
+    for root, dirs, names in os.walk(folder, onerror=failed):
+        links = [d for d in dirs if is_link(Path(root, d))]
+        dirs[:] = [d for d in dirs if d not in skip and d not in links]
+        for name in [*names, *links]:
+            if name not in skip and not (skip is SKIP and name.endswith(".pyc")):
                 path = Path(root, name)
-                data = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
+                data = b"link:" + os.fsencode(os.readlink(path)) if is_link(path) else path.read_bytes()
                 out[path.relative_to(folder).as_posix()] = hashlib.sha256(data).hexdigest()
     return out
+
+
+def source(skill):
+    return hashes(SOURCE / skill, SKIP)
+
+
+def without_caches(files):
+    """Compiled files can be made again, so replacing them loses nothing. They can still run, so --check reports them."""
+    return {f: h for f, h in files.items() if not re.search(r"(^|/)__pycache__/[^/]+\.pyc$", f)}
 
 
 def record(folder):
@@ -64,9 +85,16 @@ def record(folder):
 
 def state(folder, skill):
     """(state, explanation) of one copy. 'mine' means replacing it loses nothing."""
-    have, want, noted = hashes(folder), hashes(SOURCE / skill), record(folder)
+    if folder.resolve() == (SOURCE / skill).resolve():
+        return "current", "this repository's own copy"
+    try:
+        have, want, noted = hashes(folder), source(skill), record(folder)
+    except OSError as e:
+        return "unknown", f"cannot be read ({type(e).__name__})"
     if have == want:
         return "current", "matches this repository"
+    if without_caches(have) != have and without_caches(have) in (want, noted):
+        return "modified", "contains compiled files that were not installed; install again to remove them"
     if noted == have:
         return "stale", "installed from another version of this repository"
     if noted is not None:
@@ -81,7 +109,7 @@ def replaceable(folder, skill):
     """True if nothing would be lost: absent, or exactly as this script installed it."""
     if not os.path.lexists(folder):
         return True
-    return not folder.is_symlink() and record(folder) == hashes(folder)
+    return not is_link(folder) and folder.is_dir() and record(folder) == without_caches(hashes(folder))
 
 
 def _is_ours(folder, skill):
@@ -116,6 +144,13 @@ def places(harnesses, home, project):
 def check(harnesses, home, project):
     bad, seen = 0, {}
     for folder, readers, scope in places(harnesses, home, project):
+        for skill in SKILLS:
+            aside = _staging(folder) / f"{skill}.old"
+            if os.path.lexists(aside) and not os.path.lexists(folder / skill):
+                bad += 1
+                print(f"missing   {folder / skill}\n          an interrupted install left the old copy in {aside}; install again")
+                for h in readers:
+                    seen.setdefault((h, skill), [])
         if not folder.is_dir():
             continue
         for copy in sorted(p for p in folder.iterdir() if p.is_dir()):
@@ -127,6 +162,8 @@ def check(harnesses, home, project):
                     for h in readers:
                         seen.setdefault((h, skill), []).append((scope, copy, what))
     for (h, skill), copies in seen.items():
+        if not copies:
+            continue
         if h == "claude":           # a user copy hides a project copy
             hidden = [c for s, c, _ in copies if s == "project"]
             over = [(c, w) for s, c, w in copies if s == "user"]
@@ -142,6 +179,15 @@ def check(harnesses, home, project):
 def _staging(skills_dir):
     """A directory on the same disk that no harness searches for skills."""
     return skills_dir.resolve().parent / ".install-skills-tmp"
+
+
+def refuse_links(folder, base):
+    """A project is not trusted: a link in it must not lead this script out of it."""
+    staging = _staging(folder.parent)
+    if is_link(staging):
+        raise Refused(f"{staging} is a link. Nothing was changed")
+    if base and base not in (folder.parent.resolve() / "x").parents:
+        raise Refused(f"{folder.parent} leads outside {base}. Nothing was changed")
 
 
 def recover(folder):
@@ -162,11 +208,11 @@ def install(folder, skill):
                         ignore=lambda _d, names: [n for n in names if n in SKIP or n.endswith(".pyc")])
         text = json.dumps({"skill": skill, "files": hashes(new)}, indent=1, sort_keys=True) + "\n"
         (new / RECORD).write_text(text, encoding="utf-8", newline="\n")
-        if hashes(new) != hashes(SOURCE / skill):
+        if without_caches(hashes(new)) != source(skill):
             raise Refused(f"the copy of {skill} does not match its source")
         os.chmod(new, 0o755)
-        if folder.is_symlink():
-            folder.unlink()             # the link only, never what it points to
+        if is_link(folder):
+            _remove(folder)             # the link only, never what it points to
         elif folder.exists():
             _remove(old)
             os.replace(folder, old)
@@ -181,9 +227,14 @@ def install(folder, skill):
         _tidy(staging)
 
 
-def _remove(folder):
-    if folder.is_dir():
-        shutil.rmtree(folder)
+def _remove(path):
+    if is_link(path) or path.is_file():
+        try:
+            path.unlink()
+        except OSError:
+            path.rmdir()                # a Windows junction
+    elif path.is_dir():
+        shutil.rmtree(path)
 
 
 def _tidy(staging):
@@ -195,10 +246,8 @@ def _tidy(staging):
 
 def uninstall(folder, force):
     """Remove the files this script installed, or everything with --force."""
-    if folder.is_symlink():
-        return folder.unlink()
-    if force:
-        return shutil.rmtree(folder)
+    if force or is_link(folder):
+        return _remove(folder)
     for rel in record(folder):
         (folder / rel).unlink()
     (folder / RECORD).unlink()
@@ -213,21 +262,22 @@ def change(args, base):
     targets = dict.fromkeys(base / INSTALL_TO[h] / s for h in args.harness for s in args.skill)
     verb = "remove" if args.uninstall else "install"
     todo = []
-    for folder in targets:
+    for folder in targets:              # look at all of them before changing any
         skill = folder.name
-        if folder.resolve() == (SOURCE / skill).resolve() and not folder.is_symlink():
+        if folder.resolve() == (SOURCE / skill).resolve() and not is_link(folder):
             raise Refused(f"{folder} is the source itself")
+        refuse_links(folder, base if args.scope == "project" else None)
         if not args.dry_run:
             recover(folder)
         exists = os.path.lexists(folder)
         if not exists and args.uninstall:
             continue
-        if exists and not args.uninstall and not folder.is_symlink() and record(folder) == hashes(SOURCE / skill) \
-                == hashes(folder):
+        if exists and not args.uninstall and not is_link(folder) and folder.is_dir() \
+                and record(folder) == source(skill) == hashes(folder):
             print(f"current   {folder}")
             continue
         if not args.force and not replaceable(folder, skill):
-            why = "is a link" if folder.is_symlink() else state(folder, skill)[1]
+            why = "is a link" if is_link(folder) else state(folder, skill)[1] if folder.is_dir() else "is not a directory"
             raise Refused(f"will not {verb} {folder}: {why}. Look at it first, then use --force. Nothing was changed")
         todo.append((folder, "replace" if exists and not args.uninstall else verb))
     for folder, what in todo:

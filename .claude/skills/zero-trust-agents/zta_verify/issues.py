@@ -1,6 +1,7 @@
 """GitHub issue text for open controls. It never runs anything itself."""
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -95,20 +96,25 @@ def render(cl, e, collective=False, fails_only=False, repo=None, folder=None, fo
             out += [f"## {title}", "", f"Labels: {', '.join(labels)}", "", body, ""]
         out.append("Add `--out-dir DIR` to write each body to a file and get the commands that file them.")
         return "\n".join(out) + "\n"
-    folder = Path(folder).resolve()
+    try:
+        folder = Path(folder).resolve()
+    except (OSError, RuntimeError):
+        raise ZtaError(f"cannot use {one_line(folder)} for --out-dir") from None
     commands = [_gh(title, labels, name, folder, repo) for title, labels, name, _body_text in found]
     try:
         folder.mkdir(parents=True, exist_ok=True)
     except OSError as err:
         raise ZtaError(f"cannot create {one_line(folder)}: {err.strerror}") from None
-    clash = [name for _t, _l, name, _b in found if (folder / name).exists()]
+    clash = [name for _t, _l, name, _b in found if os.path.lexists(folder / name)]
     if clash and not force:
         raise ZtaError(f"{one_line(folder)} already has {clash[0]}; use --force to replace it")
     for _title, _names, name, body in found:
+        if (folder / name).is_symlink():
+            (folder / name).unlink()            # replace a link; never write through it
         store.write(folder / name, body + "\n", force=force)
     where = f" --repo {repo}" if repo else ""
     out += ["`gh issue create` fails if a label does not exist. Remove the `#` to create them first:", ""]
     out += _fence(f"# gh label create {_quote(x)}{where} --force" for x in sorted({x for f in found for x in f[1]}))
-    out += [f"The text of each issue is in `{md(folder.as_posix())}`. Read it before running these:", ""]
+    out += [f"The text of each issue is in {md(folder.as_posix())}. Read it before running these:", ""]
     out += _fence(commands)
     return "\n".join(out)

@@ -86,8 +86,11 @@ M = {
     "x4": [("zta.py", "if sys.version_info < (3, 10):", "if False:"),
            (E + "gitstate.py", "    except OSError as e:\n        raise", "    except ZeroDivisionError as e:\n        raise"),
            (E + "cli.py", "hostos.utf8_output(sys.stdout, sys.stderr)", "pass")],
-    "x5": [(E + "hostos.py", '.st_mode & 0o100', '.st_mode & 0'),
-           (E + "hostos.py", 'return not WINDOWS and not os.stat(os.path.join(git_dir, "HEAD")).st_mode & 0o100', "return False"),
+    "x5": [(E + "hostos.py", 'return not windows_disk or "metadata" in options', "return True"),
+           (E + "hostos.py", 'return not windows_disk or "metadata" in options', "return not windows_disk"),
+           (E + "gitstate.py", "        _clear_hiding_flags(env, top)\n", ""),
+           (E + "gitstate.py", ' or tag == "S" and os.path.lexists(top / name)', ' or tag == "S"'),
+           (E + "gitstate.py", "except (OSError, RuntimeError, ValueError) as e:", "except ZeroDivisionError as e:"),
            (E + "hostos.py", "if not os.path.isabs(entry):", "if False:"),
            (E + "hostos.py", "if any(p == cwd or p == avoid or avoid in p.parents for p in places):", "if False:"),
            (E + "hostos.py", "p == cwd or ", ""),
@@ -100,6 +103,8 @@ M = {
            (E + "issues.py", "\\u2018-\\u201f", ""),
            (E + "issues.py", 're.sub("[\'', 're.sub("[#'),
            (E + "issues.py", "if clash and not force:", "if False:"),
+           (E + "issues.py", "if (folder / name).is_symlink():", "if False:"),
+           (E + "issues.py", "if os.path.lexists(folder / name)]", "if (folder / name).exists()]"),
            (E + "issues.py", "if _quote(body) != f\"'{body}'\":", "if False:")],
 }
 

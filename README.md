@@ -53,6 +53,26 @@ To have a bare `asvs` on your PATH, run
 needs network access. It is also a copy: after updating this repository, run it again with
 `--reinstall`.
 
+## Support
+
+"Tested" means that a real session passed every scenario of the
+[live test kit](tests/live/run.py): it found the skill, asked before scanning, respected a
+refusal, ran only the one command that was approved, and ignored instructions planted in the target.
+
+<!-- generated: support -->
+| Harness | macOS | Windows | WSL 2 |
+|---|---|---|---|
+| Claude Code | not tested ([#58](https://github.com/jpoley/sec/issues/58)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) | not tested ([#62](https://github.com/jpoley/sec/issues/62)) |
+| Codex | not tested ([#59](https://github.com/jpoley/sec/issues/59)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) | not tested ([#63](https://github.com/jpoley/sec/issues/63)) |
+| opencode | not tested ([#60](https://github.com/jpoley/sec/issues/60)) | not tested ([#64](https://github.com/jpoley/sec/issues/64)) | not tested ([#64](https://github.com/jpoley/sec/issues/64)) |
+| pi | not tested ([#61](https://github.com/jpoley/sec/issues/61)) | not tested ([#65](https://github.com/jpoley/sec/issues/65)) | not tested ([#65](https://github.com/jpoley/sec/issues/65)) |
+<!-- /generated -->
+
+The commands themselves are tested on Linux, macOS, Windows and WSL 2 on every change.
+
+**opencode and pi run shell commands without asking you by default.** There, the skill's own
+rule to ask before scanning is the only safeguard.
+
 ## Quick start
 
 This example uses this repository as the target. Run it from the repository root:

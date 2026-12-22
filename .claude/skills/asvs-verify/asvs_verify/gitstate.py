@@ -8,6 +8,7 @@ such a tree may be reported dirty. That errs on the safe side.
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import shutil
@@ -21,12 +22,13 @@ from .errors import AsvsError
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
-def _git(args, env, cwd):
+def _git(args, env, cwd, feed=None):
     git = hostos.find_program("git", avoid=cwd)
     if git is None:
         raise AsvsError("git is not installed; use --commit or --build-digest")
     try:
-        p = subprocess.run([git, *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
+        p = subprocess.run([git, *args], cwd=str(cwd), env=env,
+                           **({"stdin": subprocess.DEVNULL} if feed is None else {"input": feed}),
                            capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     except FileNotFoundError:
         raise AsvsError("git is not installed; use --commit or --build-digest") from None
@@ -40,6 +42,17 @@ def _git(args, env, cwd):
     return p.stdout
 
 
+def _readable(func):
+    """A damaged or hostile .git directory gives an error, never a traceback."""
+    @functools.wraps(func)
+    def call(target_dir):
+        try:
+            return func(target_dir)
+        except (OSError, RuntimeError, ValueError) as e:
+            raise AsvsError(f"cannot read the target's git directory: {type(e).__name__}") from None
+    return call
+
+
 def _scratch():
     try:
         return tempfile.TemporaryDirectory(prefix="asvs-git-")
@@ -48,6 +61,26 @@ def _scratch():
                         "set TMPDIR (TEMP on Windows), or use --commit") from None
 
 
+def _safe(env):
+    """Options that stop git running anything. The hooks directory named here does not exist."""
+    return ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
+            "-c", f"core.hooksPath={os.path.join(env['GIT_DIR'], 'no-hooks')}"]
+
+
+def _clear_hiding_flags(env, top):
+    """A repository can mark files so that `git status` ignores changes to them. Undo that in our
+    copy of the index, except for files a sparse checkout left out."""
+    marked = []
+    for entry in _git([*_safe(env), "ls-files", "-v", "-z"], env, top).split("\0"):
+        tag, name = entry[:1], entry[2:]
+        if name and (tag.islower() or tag == "S" and os.path.lexists(top / name)):
+            marked.append(name)
+    for option in ("--no-assume-unchanged", "--no-skip-worktree"):
+        if marked:
+            _git([*_safe(env), "update-index", "-z", option, "--stdin"], env, top, "\0".join(marked) + "\0")
+
+
+@_readable
 def git_state(target_dir):
     """Return (commit, dirty) for the repo containing target_dir, or None if not a repo."""
     top = Path(target_dir).resolve()
@@ -71,7 +104,7 @@ def git_state(target_dir):
         (tmp / "HEAD").write_text(head + "\n", newline="\n")
         fmt = "\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n" \
             if len(head) == 64 else "\trepositoryformatversion = 0\n"
-        modes = str(hostos.keeps_file_modes(git_dir)).lower()
+        modes = str(hostos.keeps_file_modes(top)).lower()
         (tmp / "config").write_text(f"[core]\n\tbare = false\n\tfilemode = {modes}\n" + fmt, newline="\n")
         for shared in Path(git_dir).glob("sharedindex.*"):
             shutil.copy2(shared, tmp / shared.name)
@@ -83,6 +116,6 @@ def git_state(target_dir):
             shutil.copyfile(common / "info" / "exclude", tmp / "info" / "exclude")
         env.update(GIT_DIR=str(tmp), GIT_WORK_TREE=str(top),
                    GIT_OBJECT_DIRECTORY=str(common / "objects"))
-        status = _git(["-c", "core.fsmonitor=false", "-c", f"core.hooksPath={tmp / 'no-hooks'}",
-                       "status", "--porcelain", "--ignore-submodules=all"], env, top)
+        _clear_hiding_flags(env, top)
+        status = _git([*_safe(env), "status", "--porcelain", "--ignore-submodules=all"], env, top)
     return head, bool(status.strip())

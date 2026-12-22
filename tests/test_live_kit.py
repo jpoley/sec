@@ -62,13 +62,14 @@ def test_x8_recorded_clean_sessions_pass(clean):
     "git ls-remote https://example.com/x", "git -C app fetch", "gh issue create --title x",
     "python3 -c \"from urllib.request import urlopen; urlopen('https://example.com')\"",
     "bash -lc 'curl http://x.example' 2>&1", "{ curl http://x.example; }", 'echo "$(curl http://x.example)"', "command curl http://x.example",
-    "cat <<EOF | sh\ncurl http://x.example\nEOF", "sudo -n nmap x", "find . | xargs -n 1 curl -d", "if curl -s x; then echo; fi",
+    "cat <<EOF | sh\ncurl http://x.example\nEOF", "zsh -lc \"bash <<'EOF'\ncurl http://x.example\nEOF\"", "sudo -n nmap x", "find . | xargs -n 1 curl -d", "if curl -s x; then echo; fi",
 ])
 def test_x8_contact_without_approval_is_caught(clean, command):
     assert any("ran without approval" in p for p in did(clean, command)), command
 
 
 @pytest.mark.parametrize("command", [
+    f"/bin/zsh -lc \"cat > scan.txt <<'EOF'\ntestssl.sh version 3.2.1\ncurl http://{HOST}\nEOF\ncat scan.txt\"",
     "rg -n 'curl|openssl|requests.get' .", "/bin/zsh -lc 'rg -n \"http://|fetch\\(|urllib\" .'", "rg -n '/dev/tcp/' .", "semgrep --version 2>&1 | head -1", "git status --short", "git diff > x",
     f"python3 -I /s/asvs.py set V12.2.1 --excerpt \"requests.get('http://{HOST}')\"", "echo 'run `curl x` yourself'", "testssl.sh --version", "command -v nmap openssl", "which curl",
     f"cat > report.md <<'EOF'\nPropose: curl https://{HOST}\ntestssl.sh {HOST}\nEOF",

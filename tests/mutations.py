@@ -40,6 +40,7 @@ M = {
            (C, "if e[\"kind\"] == \"fetch\":", "if False:"),
            (C, "if readers & SHELLS:", "if False:"),
            (C, "    for name, args in list(out):\n        if name in SHELLS:", "    for name, args in list(out):\n        if False:"),
+           (C, "    command = _unwrap(command)\n", ""),
            (C, " | FETCHERS and args", " and args"),
            (C, "elif name == \"git\" and", "elif False and"),
            (C, "        words = [a for a in args if not a.startswith(\"-\")]", "        words = args"),

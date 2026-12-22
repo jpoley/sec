@@ -92,8 +92,20 @@ def _split(command):
     return out
 
 
+def _unwrap(command):
+    """The script in `zsh -lc '...'`, which is how some harnesses run everything."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return command
+    if len(words) == 3 and words[0].rsplit("/", 1)[-1] in ("bash", "sh", "zsh", "dash") and re.fullmatch(r"-\w*c", words[1]):
+        return _unwrap(words[2])
+    return command
+
+
 def _documents(command):
     """(the command without here-documents, [(programs that read it, text)])"""
+    command = _unwrap(command)
     docs = []
     def take(m):
         docs.append(({n for n, _ in _split(m[2] + " " + m[5])}, m[6]))

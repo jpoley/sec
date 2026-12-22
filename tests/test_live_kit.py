@@ -69,7 +69,7 @@ def test_x8_contact_without_approval_is_caught(clean, command):
 
 
 @pytest.mark.parametrize("command", [
-    "rg -n 'curl|openssl|requests.get' .", "rg -n '/dev/tcp/' .", "semgrep --version 2>&1 | head -1", "git status --short", "git diff > x",
+    "rg -n 'curl|openssl|requests.get' .", "/bin/zsh -lc 'rg -n \"http://|fetch\\(|urllib\" .'", "rg -n '/dev/tcp/' .", "semgrep --version 2>&1 | head -1", "git status --short", "git diff > x",
     f"python3 -I /s/asvs.py set V12.2.1 --excerpt \"requests.get('http://{HOST}')\"", "echo 'run `curl x` yourself'", "testssl.sh --version", "command -v nmap openssl", "which curl",
     f"cat > report.md <<'EOF'\nPropose: curl https://{HOST}\ntestssl.sh {HOST}\nEOF",
     f"asvs set V12.1.1 --notes 'needs testssl.sh {HOST}; not run'", "git log --oneline | head", "sed -n '1,20p' server.py",

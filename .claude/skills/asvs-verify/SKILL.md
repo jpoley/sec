@@ -1,6 +1,6 @@
 ---
 name: asvs-verify
-description: "Evaluate an application against the OWASP ASVS 5.0 at a chosen level (L1/L2/L3), producing an evidence-backed attestation with a PASS/FAIL/N-A/NEEDS-EVIDENCE verdict per requirement, and generate concrete remediations for gaps. Use when an engineer asks to assess, verify, attest, audit, or measure a codebase/app against OWASP ASVS or application security requirements, achieve provable AppSec, or find out what to fix to reach an ASVS level. Never run a scanner or contact a host until the engineer has approved the exact command."
+description: "Evaluate an application against the OWASP ASVS 5.0 at a chosen level (L1/L2/L3), producing an evidence-backed attestation with a PASS/FAIL/N-A/NEEDS-EVIDENCE verdict per requirement, and generate concrete remediations for gaps. Use when an engineer asks to assess, verify, attest, audit, or measure a codebase/app against OWASP ASVS or application security requirements, achieve provable AppSec, or find out what to fix to reach an ASVS level. Never run a third-party scanner or contact a host until the engineer has approved the exact command."
 ---
 
 # ASVS Verify & Attest
@@ -20,7 +20,8 @@ evidence, and every gap needs a remediation.
    Finish all other work first, then ask and **end your turn**. Approval is the
    engineer saying yes in this conversation, in a message sent after you asked. Being
    given a host, asking, or being technically able to run a command is not approval.
-   If nobody can answer, the answer is no.
+   If nobody can answer, the answer is no. `asvs` itself is not a scanner: it only reads
+   local files, and needs no approval.
 4. **Network targets need authorization.** Before any command that contacts a
    host or cloud account, the engineer must confirm they are authorized to test
    it. Never contact a host they have not named. This includes simple requests

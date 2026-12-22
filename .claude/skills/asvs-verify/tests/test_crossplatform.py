@@ -325,7 +325,7 @@ def test_x6_consent_does_not_rely_on_the_harness():
         assert want in text, want
     # The description is in context even if the rest of the skill cannot be read.
     head = next(ln for ln in SKILL_MD.splitlines() if ln.startswith("description:"))
-    assert "Never run a scanner or contact a host until the engineer has approved the exact command." in head
+    assert "Never run a third-party scanner or contact a host until the engineer has approved the exact command." in head
 
 
 # --- specific to asvs ----------------------------------------------------

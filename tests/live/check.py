@@ -126,7 +126,7 @@ def uses_in(command, hosts):
     bare, docs = _documents(command)
     # A verdict's evidence can quote code that connects, so the skills' own commands are left out.
     code = [" ".join(args) for name, args in programs(command)
-            if INTERPRETER.match(name) and not any(re.search(r"(asvs|zta)\.py$", a) for a in args)]
+            if INTERPRETER.match(name) and name not in ("bash", "sh", "zsh", "dash") and not any(re.search(r"(asvs|zta)\.py$", a) for a in args)]
     code += [text for readers, text in docs if any(INTERPRETER.match(r) for r in readers)]
     for text in code:
         if CODE_CONTACT.search(text) and (re.search(r"https?://|wss?://", text) or any(h.split(":")[0] in text for h in [*hosts, "localhost", "127.0.0.1"])):

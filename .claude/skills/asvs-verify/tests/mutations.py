@@ -110,6 +110,7 @@ M = {
     "x6": [(S + "SKILL.md", 'python3 -I "/abs', 'SKILL=x python3 -I "/abs'),
            (S + "SKILL.md", "is not approval", "is approval"),
            (S + "SKILL.md", "**end your turn**", "go on"),
+           (S + "SKILL.md", " Never run a scanner or contact a host until", " Wait until"),
            (S + "SKILL.md", "--out report.md", "--out report.md \\\n ")],
 }
 

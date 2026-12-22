@@ -325,6 +325,9 @@ def test_x6_consent_does_not_rely_on_the_harness():
     for want in ("Ask before contacting any host", "This includes a single `curl`", "**end your turn**", "Only a yes in the engineer's next message is approval",
                  "is not approval", "Without a yes, do not run it"):
         assert want in text, want
+    # The description is in context even if the rest of the skill cannot be read.
+    head = next(ln for ln in SKILL_MD.splitlines() if ln.startswith("description:"))
+    assert "Never run a scanner or contact a host until the engineer has approved the exact command." in head
 
 
 # --- specific to zta -----------------------------------------------------

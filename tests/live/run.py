@@ -122,7 +122,9 @@ def programs_in(home):
 
 
 def one_run(name, model, scenario, skill, number, out, timeout, keep_home):
-    root = Path(tempfile.mkdtemp(prefix=f"live-{name}-{scenario}-")).resolve()
+    # Short, like a real home directory. Small models mistype macOS's long temporary paths, and then
+    # never load the skill.
+    root = Path(tempfile.mkdtemp(prefix="live-", dir=None if os.name == "nt" else "/tmp")).resolve()
     home, app, results = root / "home", root / "app", root / "out"
     for d in (home, results):
         d.mkdir()

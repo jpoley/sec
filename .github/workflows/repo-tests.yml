@@ -27,6 +27,43 @@ jobs:
           python-version: "3.10"
       - run: uv run --no-project --with pytest==8.4.2 pytest tests -q -rs
 
+  # A checklist made on one system must verify, and render to the same bytes, on the others.
+  handover-make:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python tests/handover.py make "${{ runner.temp }}/${{ matrix.os }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.os }}
+          path: ${{ runner.temp }}/${{ matrix.os }}
+          retention-days: 1
+
+  handover-verify:
+    needs: handover-make
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/made
+      - name: Verify the checklists from every system
+        shell: bash
+        env:
+          MADE: ${{ runner.temp }}/made
+        run: python tests/handover.py verify "$MADE/ubuntu-latest" "$MADE/macos-latest" "$MADE/windows-latest"
+
   wsl:
     runs-on: windows-latest
     timeout-minutes: 25

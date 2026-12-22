@@ -99,6 +99,7 @@ M = {
            (E + "hostos.py", 'any(":" in part or ', "any(")],
     "x6": [("SKILL.md", 'python3 -I "/abs', 'SKILL=x python3 -I "/abs'),
            ("SKILL.md", "is not approval", "is approval"),
+           ("SKILL.md", "**end your turn**", "go on"),
            ("SKILL.md", "--out zta.json", "--out zta.json \\\n "),
            (E + "issues.py", "\\u2018-\\u201f", ""),
            (E + "issues.py", 're.sub("[\'', 're.sub("[#'),

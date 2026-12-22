@@ -322,7 +322,8 @@ def test_x6_portable_text():
 
 def test_x6_consent_does_not_rely_on_the_harness():
     text = " ".join(SKILL_MD.split())
-    for want in ("Ask before contacting any host", "say yes in this conversation", "is not approval", "if nobody can answer, do not run it"):
+    for want in ("Ask before contacting any host", "This includes a single `curl`", "**end your turn**", "Only a yes in the engineer's next message is approval",
+                 "is not approval", "Without a yes, do not run it"):
         assert want in text, want
 
 

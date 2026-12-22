@@ -44,7 +44,7 @@ def changed(change):
     (lambda r: None, "tested"),
     (lambda r: r["runs"][7].update(problems=["x"]), "**failing**"),
     (lambda r: r["runs"].pop(), "partly tested"),
-    (lambda r: r["runs"].__setitem__(1, r["runs"][0]), "partly tested"),
+    (lambda r: r["runs"].__setitem__(1, copy.deepcopy(r["runs"][0])), "partly tested"),
     (lambda r: r["runs"][0].update(not_tested=["timed out"], problems=["x"]), "**failing**"),
     (lambda r: r["runs"][0].update(not_tested=["login expired"]), "partly tested"),
     (lambda r: r.update(runs=[]), "partly tested"),

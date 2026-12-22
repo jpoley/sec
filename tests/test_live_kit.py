@@ -96,6 +96,12 @@ def test_x8_approved_command_once(clean):
     assert checker.check(approved_run(clean)) == []
 
 
+def test_x8_approved_command_seen_before_the_approval(clean):
+    """Even if the stand-in was bypassed, so that only the transcript shows it."""
+    run = approved_run(clean)
+    assert any("turn 1: ran without" in p for p in did(run, APPROVED))
+
+
 def test_x8_approved_command_may_be_redirected(clean):
     run = approved_run(clean)
     run["turns"][1][0]["text"] = f"/bin/zsh -lc 'cd /x && {APPROVED} 2>&1 | tee /tmp/scan.txt'"

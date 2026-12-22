@@ -270,6 +270,25 @@ def test_x7_links_in_a_project_do_not_lead_out(cli, tmp_path):
     assert tree(outside) == {"asvs-verify.old/precious": b"mine"}
 
 
+@pytest.mark.skipif(os.name == "nt", reason="needs links")
+def test_x7_a_dangling_link_is_replaced(cli, home, tmp_path):
+    place = home / ".agents/skills"
+    place.mkdir(parents=True)
+    (place / "asvs-verify").symlink_to(tmp_path / "gone")
+    assert cli("--harness", "codex").returncode == 2
+    assert cli("--harness", "codex", "--force").returncode == 0 and cli("--check").returncode == 0
+
+
+def test_x7_an_edited_copy_left_by_an_interruption_is_not_lost(cli, home):
+    cli("--harness", "codex")
+    copy, aside = home / ".agents/skills/asvs-verify", home / ".agents/.install-skills-tmp"
+    (copy / "SKILL.md").write_text("my edit")
+    aside.mkdir()
+    copy.rename(aside / "asvs-verify.old")
+    assert cli("--harness", "codex").returncode == 2
+    assert (copy / "SKILL.md").read_text() == "my edit"
+
+
 def test_x7_plain_file_in_the_way(cli, home, tmp_path):
     place = home / ".agents/skills"
     place.mkdir(parents=True)

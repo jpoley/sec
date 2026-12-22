@@ -20,6 +20,7 @@ NOW = "2026-01-02T03:04:05Z"
 SKIPS = {
     "test_x6_documented_commands_run_in_every_shell": "that shell is not installed here",
     "test_x3_open_file_on_windows": "only Windows refuses to replace an open file",
+    "test_x5_target_cannot_hide_a_change_with_forged_times": "git caches other fields on Windows, and the code is the same",
     "test_x5_junction": "only Windows has junctions",
     "test_x5_windows_paths": "only Windows gives these names a special meaning",
     "test_f20_mode_survives": "no permission bits on Windows or its disks",

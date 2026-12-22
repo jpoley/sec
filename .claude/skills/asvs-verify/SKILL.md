@@ -10,8 +10,8 @@ evidence, and every gap needs a remediation.
 
 ## Rules
 
-1. **Scope comes from `asvs`, never from memory.** Do not type requirement IDs or
-   text yourself.
+1. **Scope and result come from `asvs`, never from memory.** Do not type requirement IDs or
+   text yourself. If no checklist can be saved, give no result: say what is needed to save one.
 2. **PASS, FAIL and N/A need evidence** recorded with `asvs set`. "It looks fine"
    is not evidence. If you did not verify it, leave it NEEDS-EVIDENCE.
 3. **Ask before running any scanner.** Propose the exact command, say what it
@@ -25,8 +25,8 @@ evidence, and every gap needs a remediation.
 4. **Network targets need authorization.** Before any command that contacts a
    host or cloud account, the engineer must confirm they are authorized to test
    it. Never contact a host they have not named. This includes simple requests
-   such as `curl` or `openssl s_client`. Tools marked `consent_required` always
-   fall under this rule.
+   such as `curl` or `openssl s_client`, and checking whether a port is open. Tools
+   marked `consent_required` always fall under this rule.
 5. **Never store secrets as evidence.** Run Gitleaks with `--redact`. `asvs`
    rejects common secret formats, but that detection is best effort.
 6. **Never edit the checklist JSON by hand.** Use `asvs set`.

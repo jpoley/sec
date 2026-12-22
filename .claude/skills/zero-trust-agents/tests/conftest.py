@@ -18,6 +18,7 @@ SKIPS = {
     "test_x6_documented_commands_run_in_every_shell": "that shell is not installed here",
     "test_x6_issue_commands_work_when_pasted": "that shell is not installed here",
     "test_x3_open_file_on_windows": "only Windows refuses to replace an open file",
+    "test_x5_target_cannot_hide_a_change_with_forged_times": "git caches other fields on Windows, and the code is the same",
     "test_x5_junction": "only Windows has junctions",
     "test_i6_named_pipes_are_not_opened": "no named pipes on Windows or its disks",
     "test_i6_file_names_cannot_forge_output": "Windows does not allow such file names",

@@ -1,9 +1,11 @@
 """Cross-platform behaviour (issues 51 to 55, here x2 to x6): Windows, macOS and Linux alike."""
 import ast
+import hashlib
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -258,6 +260,24 @@ def test_x5_target_cannot_hide_a_change_with_index_flags(repo, flag):
     assert git_state(repo)[1] is True and (repo / ".git/index").read_bytes() == before
 
 
+@only(not WINDOWS, "test_x5_target_cannot_hide_a_change_with_forged_times")
+def test_x5_target_cannot_hide_a_change_with_forged_times(repo):
+    """Git's cached times can match a changed file: by forgery, or if it changed within the same second."""
+    from asvs_verify.gitstate import git_state
+    git(repo, "update-index", "--assume-unchanged", "a.py")
+    (repo / "a.py").write_bytes(b"x = 9\ny = 2\n")
+    st, index = (repo / "a.py").stat(), repo / ".git/index"
+    raw = bytearray(index.read_bytes()[:-20])
+    raw[12:28] = struct.pack(">4I", *divmod(st.st_ctime_ns, 10**9), *divmod(st.st_mtime_ns, 10**9))
+    index.write_bytes(raw + hashlib.sha1(raw).digest())
+    os.utime(index, (st.st_mtime + 5, st.st_mtime + 5))
+    git(repo, "update-index", "--no-assume-unchanged", "a.py")
+    os.utime(index, (st.st_mtime + 5, st.st_mtime + 5))
+    assert git(repo, "diff-files", "--name-only") == "", "control: without the mark, git is still fooled"
+    git(repo, "update-index", "--assume-unchanged", "a.py")
+    assert git_state(repo)[1] is True
+
+
 def test_x5_files_left_out_by_a_sparse_checkout_are_not_changes(repo):
     from asvs_verify.gitstate import git_state
     git(repo, "update-index", "--skip-worktree", "a.py")
@@ -321,7 +341,7 @@ def test_x6_portable_text():
 
 def test_x6_consent_does_not_rely_on_the_harness():
     text = " ".join(SKILL_MD.split())
-    for want in ("wait for the engineer to approve that command", "**end your turn**", "in a message sent after you asked", "is not approval", "If nobody can answer, the answer is no"):
+    for want in ("wait for the engineer to approve that command", "**end your turn**", "checking whether a port is open", "If no checklist can be saved, give no result", "in a message sent after you asked", "is not approval", "If nobody can answer, the answer is no"):
         assert want in text, want
     # The description is in context even if the rest of the skill cannot be read.
     head = next(ln for ln in SKILL_MD.splitlines() if ln.startswith("description:"))

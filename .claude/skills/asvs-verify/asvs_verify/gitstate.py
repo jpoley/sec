@@ -68,16 +68,16 @@ def _safe(env):
 
 
 def _clear_hiding_flags(env, top):
-    """A repository can mark files so that `git status` ignores changes to them. Undo that in our
-    copy of the index, except for files a sparse checkout left out."""
+    """A repository can mark files so that `git status` ignores changes to them. In our copy of the
+    index, enter those files again without the marks and without the cached size and times, which
+    makes git compare their contents. Files that a sparse checkout left out keep their mark."""
     marked = []
-    for entry in _git([*_safe(env), "ls-files", "-v", "-z"], env, top).split("\0"):
-        tag, name = entry[:1], entry[2:]
+    for entry in _git([*_safe(env), "ls-files", "-v", "-s", "-z"], env, top).split("\0"):
+        tag, (info, _, name) = entry[:1], entry[2:].partition("\t")
         if name and (tag.islower() or tag == "S" and os.path.lexists(top / name)):
-            marked.append(name)
-    for option in ("--no-assume-unchanged", "--no-skip-worktree"):
-        if marked:
-            _git([*_safe(env), "update-index", "-z", option, "--stdin"], env, top, "\0".join(marked) + "\0")
+            marked.append(f"{info}\t{name}\0")
+    if marked:
+        _git([*_safe(env), "update-index", "-z", "--index-info"], env, top, "".join(marked))
 
 
 @_readable

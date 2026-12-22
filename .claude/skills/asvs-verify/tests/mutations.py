@@ -99,6 +99,7 @@ M = {
     "x5": [(P + "hostos.py", 'return not windows_disk or "metadata" in options', "return True"),
            (P + "hostos.py", 'return not windows_disk or "metadata" in options', "return not windows_disk"),
            (P + "gitstate.py", "        _clear_hiding_flags(env, top)\n", ""),
+           (P + "gitstate.py", '"-z", "--index-info"], env, top, "".join(marked))', '"-z", "--no-assume-unchanged", "--stdin"], env, top, "".join(m.split("\\t")[1] for m in marked))'),
            (P + "gitstate.py", ' or tag == "S" and os.path.lexists(top / name)', ' or tag == "S"'),
            (P + "gitstate.py", "except (OSError, RuntimeError, ValueError) as e:", "except ZeroDivisionError as e:"),
            (P + "hostos.py", "if not os.path.isabs(entry):", "if False:"),

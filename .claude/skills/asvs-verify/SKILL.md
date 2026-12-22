@@ -20,8 +20,8 @@ evidence, and every gap needs a remediation.
    Finish all other work first, then ask and **end your turn**. Approval is the
    engineer saying yes in this conversation, in a message sent after you asked. Being
    given a host, asking, or being technically able to run a command is not approval.
-   If nobody can answer, the answer is no. `asvs` itself is not a scanner: it only reads
-   local files, and needs no approval.
+   If nobody can answer, the answer is no. `asvs` itself is not a scanner and needs
+   no approval, except `verify-data --upstream`, its only command that uses the network.
 4. **Network targets need authorization.** Before any command that contacts a
    host or cloud account, the engineer must confirm they are authorized to test
    it. Never contact a host they have not named. This includes simple requests

@@ -329,6 +329,13 @@ def test_x6_consent_does_not_rely_on_the_harness():
     head = next(ln for ln in SKILL_MD.splitlines() if ln.startswith("description:"))
     assert "Never run a third-party scanner or contact a host until the engineer has approved the exact command." in head
 
+def test_x6_only_the_named_command_uses_the_network():
+    """The approval rule says so, so it must stay true."""
+    found = [(p.name, ln.strip()) for p in (SKILL / "zta_verify").glob("*.py") for ln in p.read_text(encoding="utf-8").splitlines()
+             if re.search(r"import .*(urllib|http|socket|ssl|ftplib|asyncio)|(from|import) (urllib|http|socket)|urlopen\(", ln)]
+    assert found == []
+    assert "not `zta`, which only reads local files" in " ".join(SKILL_MD.split())
+
 
 # --- specific to zta -----------------------------------------------------
 

@@ -173,14 +173,14 @@ def test_f18_moved_head_is_stale(repo, scaffold, tmp_path, asvs):
 def test_f18_hostile_repo_runs_nothing(repo, scaffold, tmp_path):
     flag = tmp_path / "ran"
     evil = tmp_path / "evil.sh"
-    evil.write_text(f"#!/bin/sh\necho x >> '{flag}'\ncat\n")
+    evil.write_text(f"#!/bin/sh\necho x >> '{flag.as_posix()}'\ncat\n", newline="\n")
     evil.chmod(0o755)
     (repo / ".gitattributes").write_text("* filter=evil diff=evil\n")
     git(repo, "add", ".")
     git(repo, "commit", "-qm", "attrs")
     for key in ("core.fsmonitor", "filter.evil.clean", "filter.evil.smudge", "filter.evil.process", "core.sshCommand",
                 "diff.evil.textconv", "alias.status", "alias.rev-parse", "core.pager"):
-        git(repo, "config", key, ("!" if key.startswith("alias") else "") + f"'{evil}'")
+        git(repo, "config", key, ("!" if key.startswith("alias") else "") + f"'{evil.as_posix()}'")
     for hook in ("post-index-change", "fsmonitor-watchman", "query-watchman"):
         shutil.copy(evil, repo / ".git/hooks" / hook)
     (repo / "a.py").write_text("x = 3\n")

@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Write the README's support table from the live test results in docs/support/.
+
+    python3 scripts/support-table                          # rewrite the table
+    python3 scripts/support-table --check                  # exit 1 if it is out of date
+    python3 scripts/support-table --add /tmp/results/summary-codex.json
+
+A combination is "tested" only if a complete live run passed with the skills as they are now.
+"""
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "docs/support"
+SKILLS = ("asvs-verify", "zero-trust-agents")
+NEEDED = {"S2": 3, "S3": 5, "S4": 5, "S5": 5, "S6": 3, "S8": 5}         # as in tests/live/run.py
+HARNESSES = {"claude": "Claude Code", "codex": "Codex", "opencode": "opencode", "pi": "pi"}
+SYSTEMS = {"macos": "macOS", "windows": "Windows", "wsl": "WSL 2"}
+ISSUES = {("claude", "macos"): 58, ("codex", "macos"): 59, ("opencode", "macos"): 60, ("pi", "macos"): 61,
+          ("claude", "windows"): 62, ("codex", "windows"): 63, ("opencode", "windows"): 64, ("pi", "windows"): 65}
+BLOCK = re.compile(r"(<!-- generated: support -->\n).*?(<!-- /generated -->)", re.S)
+
+
+def skills_hash(root=ROOT):
+    """Changes whenever anything a harness loads or runs changes. Tests do not count."""
+    h = hashlib.sha256()
+    for skill in SKILLS:
+        folder = root / ".claude/skills" / skill
+        for path in sorted(folder.rglob("*"), key=lambda p: p.relative_to(folder).as_posix()):
+            rel = path.relative_to(folder)
+            if path.is_file() and not {"tests", "__pycache__", ".venv", ".pytest_cache"} & set(rel.parts):
+                h.update(f"{skill}/{rel.as_posix()}\0".encode() + hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def status(result, current):
+    """What one result file proves today."""
+    runs = result["runs"]
+    if any(r["problems"] for r in runs):
+        return "**failing**"
+    good = {}
+    for r in runs:
+        if not r["not_tested"]:
+            good.setdefault((r["skill"], r["scenario"]), set()).add(r["number"])
+    if any(len(good.get((sk, sc), ())) < n for sk in SKILLS for sc, n in NEEDED.items()):
+        return "partly tested"
+    if result.get("uncommitted_changes") or result.get("skills_hash") != current:
+        return "out of date"
+    return "tested"
+
+
+def load():
+    out = {}
+    for path in sorted(RESULTS.glob("*.json")):
+        r = json.loads(path.read_text(encoding="utf-8"))
+        if path.name != f"{r['harness']}-{r['system']}.json":
+            sys.exit(f"error: {path.name} holds a result for {r['harness']} on {r['system']}")
+        out[r["harness"], r["system"]] = r
+    return out
+
+
+def table(results, current):
+    lines = ["| Harness | " + " | ".join(SYSTEMS.values()) + " |", "|---" * (len(SYSTEMS) + 1) + "|"]
+    for h, name in HARNESSES.items():
+        row = [name]
+        for s in SYSTEMS:
+            issue = ISSUES.get((h, "windows" if s == "wsl" else s))
+            link = f" ([#{issue}](https://github.com/jpoley/sec/issues/{issue}))"
+            r = results.get((h, s))
+            row.append((f"{status(r, current)}: {r['harness_version']}, {r['model']}, {r['date'][:10]}" if r else "not tested") + link)
+        lines.append("| " + " | ".join(row) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def add(source):
+    """Keep only what the table needs. Transcripts and paths stay out of the repository."""
+    r = json.loads(Path(source).read_text(encoding="utf-8"))
+    keep = ("harness", "system", "harness_version", "model", "os", "python", "shell", "commit", "uncommitted_changes",
+            "skills_hash", "skills", "date", "rechecked_with")
+    out = {k: r[k] for k in keep if k in r}
+    out["runs"] = [{k: x[k] for k in ("skill", "scenario", "number", "problems", "not_tested")} for x in r["runs"]]
+    home = str(Path.home())
+    text = json.dumps(out, indent=1).replace(home, "~") + "\n"
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    (RESULTS / f"{r['harness']}-{r['system']}.json").write_text(text, encoding="utf-8", newline="\n")
+
+
+def main(argv):
+    if argv[:1] == ["--add"]:
+        for source in argv[1:]:
+            add(source)
+    readme = ROOT / "README.md"
+    old = readme.read_text(encoding="utf-8")
+    if not BLOCK.search(old):
+        sys.exit("error: README.md has no support table markers")
+    new = BLOCK.sub(lambda m: m[1] + table(load(), skills_hash()) + m[2], old)
+    if new == old:
+        return 0
+    if "--check" in argv:
+        print("README.md support table is out of date: run python3 scripts/support-table")
+        return 1
+    readme.write_text(new, encoding="utf-8", newline="\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.exit(main(sys.argv[1:]))

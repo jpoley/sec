@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from conftest import NOW, fill, record
+from conftest import NOW, SKIPS, fill, only, record
 
 
 def sha(text):
@@ -113,7 +113,7 @@ def test_f6_commands_in_a_checklist_never_run(passing, tmp_path):
 
 def test_f6_artifacts_are_checked(passing, tmp_path):
     raw = tmp_path / "scan.txt"
-    raw.write_text("line one\nTLS 1.1 not offered\n")
+    raw.write_bytes(b"line one\nTLS 1.1 not offered\n")
     rec = record("TLS 1.1 not offered", artifact="scan.txt", sha256=sha(raw.read_text()))
     passing.rows[0]["evidence"] = [rec]
     assert passing.report().code == 0
@@ -204,13 +204,21 @@ def test_f20_progress_and_next(asvs, make):
     assert "[V12.2.1 L1]" in n and "V12.1.1" not in n and "V6." not in n and "2 left, showing 1" in n
 
 
-def test_f20_symlink_and_mode_survive(asvs, make, tmp_path):
-    c = make()
-    c.path.chmod(0o600)
-    link = tmp_path / "link.json"
+def test_f20_symlink_survives(asvs, make, tmp_path):
+    c, link = make(), tmp_path / "link.json"
     link.symlink_to(c.path)
     assert asvs("set", "V12.1.1", "--checklist", link, *GOOD).code == 0
-    assert link.is_symlink() and c.path.stat().st_mode & 0o777 == 0o600
+    assert link.is_symlink() and json.loads(c.path.read_bytes())["requirements"][0]["verdict"] == "PASS"
+
+
+@only(os.name != "nt", "test_f20_mode_survives")
+def test_f20_mode_survives(asvs, make):
+    c = make()
+    c.path.chmod(0o600)
+    if c.path.stat().st_mode & 0o777 != 0o600:
+        pytest.skip(SKIPS["test_f20_mode_survives"])
+    assert asvs("set", "V12.1.1", "--checklist", c.path, *GOOD).code == 0
+    assert c.path.stat().st_mode & 0o777 == 0o600
 
 
 # F34: secrets. Generated at run time so that none are committed.

@@ -3,6 +3,35 @@
 Engine versions of `asvs-verify`. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Security
+
+- `git` is found by absolute path, never in the current directory or the target. On
+  Windows, a `git.exe` planted in the target used to run (#54).
+- The documented command is `python3 -I`. Without `-I`, `PYTHONPATH=.` let files in the
+  target run as part of the engine (#53).
+- The target can no longer hide uncommitted changes with index flags or file modes (#54).
+- `zta issues --out-dir --force` replaces a link instead of writing through it (#55).
+
+### Added
+
+- Windows support for `asvs` and `zta`: locking (#52), untrusted paths and junctions
+  (#54), and unchanged line endings on checkout (#51).
+- `scripts/install-skills` copies both skills for Claude Code, Codex, opencode and pi, and
+  finds outdated copies (#56).
+- A live test kit for all four harnesses (#57), and a support table made from its results (#66).
+- `zta issues --out-dir` writes each issue body to a file (#55).
+
+### Changed
+
+- uv is optional. Python 3.10 or later is enough, and older versions are refused (#53).
+- Both `SKILL.md` files work in bash, zsh and PowerShell, and do not depend on one harness
+  (#55).
+- `zta issues` prints `gh` commands only with `--out-dir` (#55).
+- Both skills ask for approval last and then end the turn, name `curl` and port checks, and
+  state the rule in their description. Without a saved checklist they give no result (#55).
+
 ## [0.2.0] - 2026-12-21
 
 Checklists created before this version are not accepted. Create a new one with

@@ -1,10 +1,11 @@
-"""GitHub issue text for open controls. This prints text and commands; it runs nothing."""
+"""GitHub issue text for open controls. It never runs anything itself."""
 from __future__ import annotations
 
-import hashlib
+import os
 import re
-import shlex
+from pathlib import Path
 
+from . import store
 from .errors import ZtaError
 from .render import hit_text
 from .textsafe import md, one_line
@@ -39,47 +40,81 @@ def _body(r, target):
     return "\n".join(lines)
 
 
-def _gh(title, labels, body, repo):
-    """A shell command whose body cannot end the heredoc early, whatever it contains."""
-    end = "ZTA_" + hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
-    where = f" --repo {shlex.quote(repo)}" if repo else ""
-    return "\n".join([f"gh issue create{where} \\", f"  --title {shlex.quote(title)} \\",
-                      f"  --label {shlex.quote(','.join(labels))} \\",
-                      f"  --body-file - <<'{end}'", body, end])
+def _quote(text):
+    """Single-quoted, for bash, zsh and PowerShell alike.
+
+    PowerShell also ends a string at a curly quote, and its older versions mishandle double
+    quotes and backslashes, so those characters are replaced rather than escaped.
+    """
+    return "'" + re.sub("['\"\\\\\u2018-\u201f]", "-", one_line(text, 1000)) + "'"
 
 
-def _preamble(labels, repo):
-    where = f" --repo {shlex.quote(repo)}" if repo else ""
-    return ["`gh issue create` fails if a label does not exist. Remove the `#` to create them first:", "",
-            "```bash", *[f"# gh label create {shlex.quote(name)}{where} --force" for name in labels], "```", ""]
+def _gh(title, labels, name, folder, repo):
+    """One line that works in every shell. The body, which may be hostile, stays in its file."""
+    where = f" --repo {repo}" if repo else ""
+    body = (folder / name).as_posix()
+    if _quote(body) != f"'{body}'":
+        raise ZtaError("--out-dir must not contain quotes or control characters, or be very long")
+    return (f"gh issue create{where} --title {_quote(title)} --label {_quote(','.join(labels))} "
+            f"--body-file {_quote(body)}")
 
 
-def _fence(text):
-    ticks = max([2, *(len(m) for m in re.findall(r"`+", text))]) + 1
-    return ["`" * ticks + "bash", text, "`" * ticks]
+def _fence(lines):
+    return ["```bash", *lines, "```", ""]
 
 
-def render(cl, e, collective=False, fails_only=False, repo=None):
+def _issues(cl, e, collective, fails_only):
+    """[(title, labels, file name, body)]"""
     states = {"FAIL"} if fails_only else {"FAIL", "NEEDS-EVIDENCE"}
     rows = [r for r in e["rows"] if r["verdict"] in states]
     target = one_line(cl["target"], 80)
     if not rows:
-        return "No open controls.\n"
-    if collective:
-        title = f"[Zero Trust] {target}: {len(rows)} open controls at {cl['target_tier']} tier"
-        body = [f"Assessment of {md(target)} against Anthropic's *Zero Trust for AI Agents*.", "",
-                f"Result: {e['result']}", ""]
-        domain = None
-        for r in rows:
-            if r["domain"] != domain:
-                domain = r["domain"]
-                body += ["", f"### {r['domain_name']}", ""]
-            body.append(f"- [ ] `{r['id']}` {r['verdict']} ({r['min_tier']}): {r['capability']}")
-        labels = ["zero-trust-agents"]
-        return "\n".join([*_preamble(labels, repo), *_fence(_gh(title, labels, "\n".join(body), repo))]) + "\n"
-    out = [f"# {len(rows)} open control(s) for {md(target)}", ""]
-    out += _preamble(sorted({x for r in rows for x in _labels(r)}), repo)
+        return []
+    if not collective:
+        return [(f"[Zero Trust] {r['id']}: {r['capability']}", _labels(r), f"{r['id']}.md",
+                 _body(r, cl["target"])) for r in rows]
+    body = [f"Assessment of {md(target)} against Anthropic's *Zero Trust for AI Agents*.", "",
+            f"Result: {e['result']}", ""]
+    domain = None
     for r in rows:
-        title = f"[Zero Trust] {r['id']}: {r['capability']}"
-        out += [f"## {title}", "", *_fence(_gh(title, _labels(r), _body(r, cl["target"]), repo)), ""]
+        if r["domain"] != domain:
+            domain = r["domain"]
+            body += ["", f"### {r['domain_name']}", ""]
+        body.append(f"- [ ] `{r['id']}` {r['verdict']} ({r['min_tier']}): {r['capability']}")
+    title = f"[Zero Trust] {target}: {len(rows)} open controls at {cl['target_tier']} tier"
+    return [(title, ["zero-trust-agents"], "all-open-controls.md", "\n".join(body))]
+
+
+def render(cl, e, collective=False, fails_only=False, repo=None, folder=None, force=False):
+    """The issues as text. With `folder`, write each body there and add the commands to file them."""
+    found = _issues(cl, e, collective, fails_only)
+    if not found:
+        return "No open controls.\n"
+    out = [f"# {len(found)} issue(s) for {md(one_line(cl['target'], 80))}", ""]
+    if folder is None:
+        for title, labels, _name, body in found:
+            out += [f"## {title}", "", f"Labels: {', '.join(labels)}", "", body, ""]
+        out.append("Add `--out-dir DIR` to write each body to a file and get the commands that file them.")
+        return "\n".join(out) + "\n"
+    try:
+        folder = Path(folder).resolve()
+    except (OSError, RuntimeError):
+        raise ZtaError(f"cannot use {one_line(folder)} for --out-dir") from None
+    commands = [_gh(title, labels, name, folder, repo) for title, labels, name, _body_text in found]
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        raise ZtaError(f"cannot create {one_line(folder)}: {err.strerror}") from None
+    clash = [name for _t, _l, name, _b in found if os.path.lexists(folder / name)]
+    if clash and not force:
+        raise ZtaError(f"{one_line(folder)} already has {clash[0]}; use --force to replace it")
+    for _title, _names, name, body in found:
+        if (folder / name).is_symlink():
+            (folder / name).unlink()            # replace a link; never write through it
+        store.write(folder / name, body + "\n", force=force)
+    where = f" --repo {repo}" if repo else ""
+    out += ["`gh issue create` fails if a label does not exist. Remove the `#` to create them first:", ""]
+    out += _fence(f"# gh label create {_quote(x)}{where} --force" for x in sorted({x for f in found for x in f[1]}))
+    out += [f"The text of each issue is in {md(folder.as_posix())}. Read it before running these:", ""]
+    out += _fence(commands)
     return "\n".join(out)

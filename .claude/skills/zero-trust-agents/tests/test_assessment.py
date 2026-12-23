@@ -1,4 +1,5 @@
 """Issues 2 (set, status), 3 (provenance), 4 (render, threats), 5 (integrity), 10 (results, issues)."""
+import html
 import json
 import re
 import subprocess
@@ -76,26 +77,11 @@ def test_i2_parallel_sets_all_land(make):
     assert sum(r["verdict"] == "PASS" for r in c.data["requirements"]) == len(ids)
 
 
-def test_i2_set_waits_for_the_lock(make):
-    import fcntl
-    import os
-    c = make(*F)
-    fd = os.open(c.path.parent, os.O_RDONLY)
-    fcntl.flock(fd, fcntl.LOCK_EX)
-    p = subprocess.Popen([sys.executable, str(SKILL / "zta.py"), "set", "--checklist", str(c.path), "--id", "ZT-IDN-1F",
-                          "--verdict", "PASS", "--evidence", "x"], stdout=subprocess.DEVNULL)
-    with pytest.raises(subprocess.TimeoutExpired):
-        p.wait(timeout=2)
-    assert c.row("ZT-IDN-1F")["verdict"] == "NEEDS-EVIDENCE"
-    os.close(fd)
-    assert p.wait(timeout=30) == 0 and c.row("ZT-IDN-1F")["verdict"] == "PASS"
-
-
 def test_i2_failed_write_keeps_the_checklist(make, monkeypatch):
     from zta_verify import store
     c = make(*F)
     before = c.path.read_bytes()
-    monkeypatch.setattr(store.os, "replace", lambda *_: (_ for _ in ()).throw(OSError(28, "No space left")))
+    monkeypatch.setattr(store.hostos.os, "replace", lambda *_: (_ for _ in ()).throw(OSError(28, "No space left")))
     with pytest.raises(cat.ZtaError, match="No space left"):
         store.write(c.path, "{}")
     assert c.path.read_bytes() == before and [p.name for p in c.path.parent.glob(".c*")] == []
@@ -131,7 +117,7 @@ def test_i3_scaffold_and_probe_stamp_provenance(make, tree):
     for text in (c("report").ok().out, c("report", "--format", "md").ok().out):
         for want in (head, "uncommitted changes", p["probed_at"][:10], f"zta {__version__}"):
             assert want in text
-        assert str(t.resolve()) in text.replace("&#95;", "_")
+        assert str(t.resolve()) in html.unescape(text)
 
 
 def test_i3_new_commit_is_called_out(make, tree):
@@ -404,41 +390,6 @@ def test_i10_truncation_is_announced(make):
     assert f"{n} integrity problem(s):" in out and f"showing first 40 of {n}" in out
     assert c("report", "--format", "md").ok().out.count("with no evidence") == n
     assert "showing first" not in make(*F, "--domain", "IDN").fill(evidence="")("report").ok().out
-
-
-def blocks(text):
-    """The shell commands inside the emitted code fences."""
-    return [m[2] for m in re.finditer(r"^(`{3,})bash\n(.*?)\n\1$", text, re.S | re.M)]
-
-
-@pytest.mark.parametrize("mode", [[], ["--collective"]])
-def test_i10_gh_commands_work_when_pasted(make, tmp_path, mode):
-    """Run them against a stand-in gh. Hostile evidence must arrive as text."""
-    c, mark, log = make(*F), tmp_path / "pwned", tmp_path / "log"
-    evil = f"x\nEOF\ntouch '{mark}'\n$(touch '{mark}') `touch '{mark}'`\n```"
-    c.edit(lambda d: (d.update(target="t'; touch pwned; ' $(touch pwned)"),
-                      d["requirements"][0].update(verdict="FAIL", evidence=evil, remediation=evil)))
-    gh = tmp_path / "bin/gh"
-    gh.parent.mkdir()
-    gh.write_text(f'#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done >> "{log}"\ncat >> "{log}"\n')
-    gh.chmod(0o755)
-    text = c("issues", "--fails-only", "--repo", "o/r", *mode).ok().out
-    labels, *commands = blocks(text)
-    assert all(ln.startswith("# gh label create ") and "--repo o/r" in ln for ln in labels.splitlines())
-    assert len(commands) == 1
-    for cmd in commands:
-        run(["bash", "-c", cmd], tmp_path, PATH=f"{gh.parent}:/usr/bin:/bin").ok()
-    sent = log.read_text()
-    assert not mark.exists() and sent.startswith("issue\ncreate\n--repo\no/r\n") and "ZT-IDN-1F" in sent
-    wanted = re.search(r"--label\n(.*)\n", sent)[1].split(",")
-    assert all(re.search(rf"create '?{re.escape(w)}'? ", labels) for w in wanted)
-
-
-def test_i10_body_cannot_end_the_heredoc(tmp_path):
-    from zta_verify.issues import _gh
-    cmd = _gh("t", ["l"], f"a\nEOF\ntouch '{tmp_path}/pwned'\nZTA_\n", None)
-    r = run(["bash", "-c", "gh() { cat; }\n" + cmd], tmp_path).ok()
-    assert r.out.startswith("a\nEOF\ntouch ") and not (tmp_path / "pwned").exists()
 
 
 def test_i10_repo_is_validated(make):

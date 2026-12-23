@@ -8,6 +8,7 @@ such a tree may be reported dirty. That errs on the safe side.
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import shutil
@@ -15,24 +16,71 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from . import hostos
 from .errors import AsvsError
 
 SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 
-def _git(args, env, cwd):
+def _git(args, env, cwd, feed=None):
+    git = hostos.find_program("git", avoid=cwd)
+    if git is None:
+        raise AsvsError("git is not installed; use --commit or --build-digest")
     try:
-        p = subprocess.run(["git", *args], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, text=True, errors="replace", timeout=120)
+        p = subprocess.run([git, *args], cwd=str(cwd), env=env,
+                           **({"stdin": subprocess.DEVNULL} if feed is None else {"input": feed}),
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=120)
     except FileNotFoundError:
         raise AsvsError("git is not installed; use --commit or --build-digest") from None
     except subprocess.TimeoutExpired:
         raise AsvsError("git timed out reading the target repository") from None
+    if "dubious ownership" in p.stderr:         # common for a Windows checkout opened from WSL
+        raise AsvsError("git will not read this repository because another user owns it; if you trust that "
+                    "user, add it with `git config --global --add safe.directory <path>`")
     if p.returncode != 0:
         raise AsvsError("cannot read git state of the target; use --commit or --build-digest")
     return p.stdout
 
 
+def _readable(func):
+    """A damaged or hostile .git directory gives an error, never a traceback."""
+    @functools.wraps(func)
+    def call(target_dir):
+        try:
+            return func(target_dir)
+        except (OSError, RuntimeError, ValueError) as e:
+            raise AsvsError(f"cannot read the target's git directory: {type(e).__name__}") from None
+    return call
+
+
+def _scratch():
+    try:
+        return tempfile.TemporaryDirectory(prefix="asvs-git-")
+    except OSError as e:
+        raise AsvsError(f"--target-dir needs a writable temporary directory: {e.strerror}; "
+                        "set TMPDIR (TEMP on Windows), or use --commit") from None
+
+
+def _safe(env):
+    """Options that stop git running anything. The hooks directory named here does not exist."""
+    return ["-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
+            "-c", f"core.hooksPath={os.path.join(env['GIT_DIR'], 'no-hooks')}"]
+
+
+def _clear_hiding_flags(env, top):
+    """A repository can mark files so that `git status` ignores changes to them. In our copy of the
+    index, enter those files again without the marks and without the cached size and times, which
+    makes git compare their contents. Files that a sparse checkout left out keep their mark."""
+    marked = []
+    for entry in _git([*_safe(env), "ls-files", "-v", "-s", "-z"], env, top).split("\0"):
+        tag, (info, _, name) = entry[:1], entry[2:].partition("\t")
+        if name and (tag.islower() or tag == "S" and os.path.lexists(top / name)):
+            marked.append(f"{info}\t{name}\0")
+    if marked:
+        _git([*_safe(env), "update-index", "-z", "--index-info"], env, top, "".join(marked))
+
+
+@_readable
 def git_state(target_dir):
     """Return (commit, dirty) for the repo containing target_dir, or None if not a repo."""
     top = Path(target_dir).resolve()
@@ -44,18 +92,20 @@ def git_state(target_dir):
         top = top.parent
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["NoDefaultCurrentDirectoryInExePath"] = "1"       # Windows: never search the target for programs
     out = _git(["rev-parse", "--absolute-git-dir", "--git-common-dir", "HEAD"], env, top)
     git_dir, common, head = out.split("\n")[:3]
     common = (top / common).resolve()
     if not SHA.fullmatch(head):
         raise AsvsError("the target repository has no commit to attest")
-    with tempfile.TemporaryDirectory(prefix="asvs-git-") as tmp:
+    with _scratch() as tmp:
         tmp = Path(tmp)
         (tmp / "refs").mkdir()
-        (tmp / "HEAD").write_text(head + "\n")
+        (tmp / "HEAD").write_text(head + "\n", newline="\n")
         fmt = "\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n" \
             if len(head) == 64 else "\trepositoryformatversion = 0\n"
-        (tmp / "config").write_text("[core]\n\tbare = false\n" + fmt)
+        modes = str(hostos.keeps_file_modes(top)).lower()
+        (tmp / "config").write_text(f"[core]\n\tbare = false\n\tfilemode = {modes}\n" + fmt, newline="\n")
         for shared in Path(git_dir).glob("sharedindex.*"):
             shutil.copy2(shared, tmp / shared.name)
         if (Path(git_dir) / "index").exists():
@@ -66,6 +116,6 @@ def git_state(target_dir):
             shutil.copyfile(common / "info" / "exclude", tmp / "info" / "exclude")
         env.update(GIT_DIR=str(tmp), GIT_WORK_TREE=str(top),
                    GIT_OBJECT_DIRECTORY=str(common / "objects"))
-        status = _git(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null",
-                       "status", "--porcelain", "--ignore-submodules=all"], env, top)
+        _clear_hiding_flags(env, top)
+        status = _git([*_safe(env), "status", "--porcelain", "--ignore-submodules=all"], env, top)
     return head, bool(status.strip())

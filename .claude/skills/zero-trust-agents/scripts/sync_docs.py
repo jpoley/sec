@@ -53,7 +53,7 @@ def main():
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             stale.append(f"references/{name}")
             if "--check" not in sys.argv:
-                path.write_text(text, encoding="utf-8")
+                path.write_text(text, encoding="utf-8", newline="\n")
     print(("stale: " if "--check" in sys.argv else "updated: ") + (", ".join(stale) or "none"))
     return 1 if stale and "--check" in sys.argv else 0
 

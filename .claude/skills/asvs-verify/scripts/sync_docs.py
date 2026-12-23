@@ -48,10 +48,10 @@ def main(argv):
             continue
         stale += 1
         if "--check" in argv:
-            print(f"out of date: {path.relative_to(SKILL)}")
+            print(f"out of date: {path.relative_to(SKILL).as_posix()}")
         else:
-            path.write_text(text, encoding="utf-8")
-            print(f"updated {path.relative_to(SKILL)}")
+            path.write_text(text, encoding="utf-8", newline="\n")
+            print(f"updated {path.relative_to(SKILL).as_posix()}")
     return 1 if stale and "--check" in argv else 0
 
 

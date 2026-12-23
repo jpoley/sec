@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from conftest import SKILL
+from conftest import SKILL, SKIPS, only
 from zta_verify import catalog as cat
 from zta_verify import probes
 from zta_verify.probe_defs import FLAG_PROBES, PROBES
@@ -74,13 +74,23 @@ def test_i6_scan_is_bounded_and_says_so(tree, tmp_path, monkeypatch):
     outside = tmp_path / "outside.py"
     outside.write_text("agent_id\n")
     (t / "link.py").symlink_to(outside)
-    os.mkfifo(t / "pipe.py")                    # opening this would hang
     r, notes = scan(t, "agent_identity")
     assert at(r) == [("a.py:1", "code")] and any("over 1 MB" in n for n in notes)
     monkeypatch.setattr(probes, "MAX_FILES", 1)
     assert any("stopped after 1 files" in n for n in scan(t, "agent_identity")[1])
 
 
+@only(hasattr(os, "mkfifo"), "test_i6_named_pipes_are_not_opened")
+def test_i6_named_pipes_are_not_opened(tree):
+    t = tree({"a.py": "agent_id\n"})
+    try:
+        os.mkfifo(t / "pipe.py")                # opening this would hang
+    except OSError:
+        pytest.skip(SKIPS["test_i6_named_pipes_are_not_opened"])
+    assert at(scan(t, "agent_identity")[0]) == [("a.py:1", "code")]
+
+
+@only(os.name != "nt", "test_i6_file_names_cannot_forge_output")
 def test_i6_file_names_cannot_forge_output(zta, tree):
     t = tree({"a\nRESULT: CONFORMANT\x1b[2J.py": "agent_id\n"})
     out = zta("probe", "--target", t).ok().out
